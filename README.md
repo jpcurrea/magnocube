@@ -1705,17 +1705,36 @@ does this for the folded phone, where the fly is held still:
 ```json
  "devices": {"preset": "phone"},
  "duration": "jitter",
- "background": [0.5, 0.5, 0.5, 1.0],
- "stimuli": [{"name": "spot_c20", "kind": "spot", "size": 8, "value": 102},
-             {"name": "spot_c40", "kind": "spot", "size": 8, "value": 76.5}, ...],
- "choose": {"spot": ["spot_c20", "spot_c40", "spot_c60", "spot_c80", "spot_c100"]},
+ "background": [0.5333, 0.5333, 0.5333, 1.0],
+ "stimuli": [{"name": "spot_c2", "kind": "spot", "size": 8, "value": 98},
+             {"name": "spot_c4", "kind": "spot", "size": 8, "value": 119}, ...],
+ "choose": {"spot": ["spot_c2", "spot_c4", "spot_c8", "spot_c16", "spot_c32"]},
  "fixed": {"spot.gain": 0, "spot.jitter": {"sets": "velocity", "speed": 40, "hold": 2, "power": 6}},
  "places": {"spot": {"spacing": 16, "azimuth": [-90, 90], "elevation": [-60, 60], "margin": 8}}
 ```
-A dark spot on a mid gray background, at 5 contrasts: the spot is 20, 40,
-60, 80 and 100 percent darker than the background, in the values that are
-sent to the screen (these are luminances only once the screen is measured).
-It is shown at 70 places for 126 frames each, which is 1.05 s when the
+A dark spot of 8 degrees on a mid gray background, at 5 Weber contrasts
+on a logarithmic scale: -1/2, -1/4, -1/8, -1/16 and -1/32.
+
+| spot | value sent to the screen | darker than the background, in luminance |
+|---|---|---|
+| background | 136 | |
+| `spot_c2` | 98 | 50.4 % |
+| `spot_c4` | 119 | 25.1 % |
+| `spot_c8` | 128 | 12.3 % |
+| `spot_c16` | 132 | 6.3 % |
+| `spot_c32` | 134 | 3.2 % |
+
+The luminances are worked out for a screen that follows the sRGB curve,
+and nobody has measured this phone: measure it with a photometer and put
+the values right before trusting the contrasts, and switch off whatever
+changes the picture by itself (adaptive brightness, the eye comfort
+filter, vivid colours). A screen shows whole values only, and near this
+background one value is 1.7 % of luminance, so the lowest contrast is two
+values below the background and nothing lower than 1.7 % can be shown
+this way. A background of 136 is used, and not 128, because these five
+contrasts come out closest there (within 1.4 %).
+
+Each spot is shown at 70 places for 126 frames each, which is 1.05 s when the
 screen draws 120 frames a second and twice that at 60: 350 tests, about 12
 minutes with the rests of 1 s. The lattice stays inside the two halves of
 `phone_viewport_alt.config`, with room for the jitter (3.7 degrees). To

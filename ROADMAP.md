@@ -321,11 +321,15 @@ in the README). The builder window has forms for all three.
 - The page for the phone draws the spot since 2026-12-29 (in a browser on
   this computer; not tried on the phone).
 - [ ] **A version for the phone** (2026-12-30):
-  `web_experiments/spot_lattice_phone.json`. Dark spots on mid gray at 5
-  contrasts (-0.2 to -1), 70 places on the two halves of the folded phone,
-  126 frames a test (1.05 s at 120 frames a second), 350 tests, about 12
-  minutes. `PLACEHOLDER(user)` in its "about": the contrasts are in the
-  values sent to the screen and not in measured luminance; the rest of 1 s,
+  `web_experiments/spot_lattice_phone.json`. Dark spots of 8 degrees on
+  mid gray at 5 Weber contrasts on a logarithmic scale (-1/2 to -1/32, for
+  the limit of the response of LC11 to low contrasts), 70 places on the two
+  halves of the folded phone, 126 frames a test (1.05 s at 120 frames a
+  second), 350 tests, about 12 minutes. `PLACEHOLDER(user)` in its
+  "about": **the values assume a screen that follows the sRGB curve, and
+  the phone has not been measured**. With a photometer: the luminance of
+  the values 98, 119, 128, 132, 134 and 136. The lowest contrast is 2
+  values below the background; one value is 1.7 %. Also the rest of 1 s,
   the speed and hold of the jitter and the ranges of the lattice are first
   choices. Checked on the page in a browser on this computer and in the
   window; not tried on the phone.
