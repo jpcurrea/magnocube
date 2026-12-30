@@ -1,0 +1,12 @@
+{
+  "name": "spot lattice",
+  "about": "A dark spot of 8 degrees that wanders at random about each node of a hexagonal lattice, one node a test, to map receptive fields. PLACEHOLDER(user): the speed, hold and power of the jitter, the ranges and margin of the lattice, and the rest are first guesses.",
+  "duration": "jitter",
+  "background": [1.0, 1.0, 1.0, 1.0],
+  "stimuli": [
+    {"name": "spot", "kind": "spot", "size": 8, "value": 0}
+  ],
+  "fixed": {"spot.gain": 0, "spot.jitter": {"sets": "velocity", "speed": 40, "hold": 2, "power": 9}},
+  "places": {"spot": {"spacing": 16, "margin": 8}},
+  "rest": {"duration": 1}
+}

@@ -1,0 +1,34 @@
+simple_texture  <-  old_3/simple_texture_exp.pyx (the only version)
+
+1. FILE: old_3/simple_texture_exp.pyx. No other version. Its experiment is called "test" (line 47). It is a
+   scratch file for trying the odor valves with a pattern on, more than an experiment: nothing is stored.
+2. FRAME RATE: hc.scheduler.freq, 120 assumed (lines 168-178 count on 120, for arrays that are not used).
+   TESTS: old 1 (the loop of line 182 goes over 4 cylinders, but only 'grating' gets a test, line 183),
+   description 1.
+3. EXACT: one cylinder over all the height of the walls, radius 1 (lines 119-121), with dark bars (0) where the
+   azimuth modulo 60 is under 30 degrees (line 114), which is build.grating with period 60 and phase 30
+   (checked); it is never turned (line 199 is commented out), so it is still in the arena, at the angle 0: gain
+   -1 with "grating.anchor": "arena" (the old script picks a random phase, line 185, and gives it to a virtual
+   object that turns nothing: line 188); one test without an end (line 214, np.inf): "duration": "endless"; the
+   odor: valve 1 open during the test and valve 0 after it (lines
+   211-213), which is the device odor with odor 1 and air 0, and "odor": true; nothing stored (lines 137-151
+   are commented out): record false; far 3; background [0, 0, 0, 1].
+4. APPROXIMATE:
+   - the old grating has as many columns as the natural picture is wide (a power of 2 that I do not know) and
+     its angles count both ends (linspace, line 98); the description has build's 720 columns.
+   - the valves before the first test: all closed in the old script (line 155), air open with build.
+5. MISSING:
+   - THE BRIGHTNESS OF THE LIGHT BARS. Lines 94 and 117-118: other_val = width * mean / (number of columns that
+     are not dark), which is about twice the mean of the first natural picture (so that the grating is as bright
+     on average as the picture), cut to 8 bits by astype('uint8'), which wraps a value over 255. Without the
+     picture there is no number. The description leaves "high" out, which is 255: put the number in. A
+     description cannot take a value from a picture; I do not think it should, a number is clearer.
+   - three more cylinders are made and never shown: the first .jpg of ./experiments/natural_images (lines
+     67-90), one dark bar of 30 degrees on gray (lines 93-111) and a gray of 128 (lines 125-130). Left out.
+     The script needs that folder all the same: it reads every .jpg of it (line 72).
+6. BUGS:
+   - line 183: "if lbl == 'grating'" inside the loop, so the natural picture, the bar and the gray never show.
+     Probably left so on purpose, from trying things out.
+   - lines 163-178: channel_vals and motion_gains (odor after 5 s, open loop after 15 s) are made and not used;
+     the valve is simply open all through. If the 5 s of air before the odor were meant, that is "odor": [5, 25]
+     with a duration of 25.

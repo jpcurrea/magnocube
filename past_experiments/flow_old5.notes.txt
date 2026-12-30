@@ -1,0 +1,34 @@
+flow_old5.json
+
+1. FILE
+   Describes old_5\flow_exp.py. It is old_3\flow_exp.py (flow_old3.json) with two changes: on every
+   frame hc.window.inc_thrust(-.02) (line 41), and no set_bg at the start of the test.
+   cur_2\flow_exp.pyx is another experiment: flow.json.
+
+2. FRAME RATE AND TESTS
+   120 frames a second (the rest of 120 frames is 1 s). The test has no end.
+   Tests: 1 in the old script, 1 in the description. Rest: 1 s.
+
+3. EXACT
+   - All that flow_old3.notes.txt lists as exact, but for the background, which this script leaves as
+     it finds it (the description leaves it out too, so it is the black of build).
+   - The speed. SIGNS: inc_thrust(-.02) moves the viewpoint 0.02 a frame along -z of the view, which is
+     forwards (the 'up' key of the same script is inc_thrust(-.05)). So "thrust": 0.02 in the device
+     'keys': the viewpoint itself flies forwards by 0.02 on every frame, along wherever the keys have
+     turned it, so the keys steer the flight as in the old script (build makes the same call on every
+     frame: window.inc_thrust(-0.02)). It stood here as "pts.thrust": 0.02 before: a thrust of the
+     dots, along the heading of the fly.
+
+4. APPROXIMATE
+   - The bar is left behind by the flight in the old script (it is 0.8 in front of where the viewpoint
+     started, so it is passed after 40 frames). Here it is a bar on a cylinder of radius 0.8 around
+     that place, which the viewpoint also passes after 40 frames now that it is the viewpoint that
+     flies: the same from where the flight starts, and curved where the old bar is flat.
+   - The keys for thrust and the flat bar: as in flow_old3.notes.txt.
+
+5. MISSING
+   - Nothing else.
+
+6. BUGS (for the owner)
+   - With the constant thrust the viewpoint leaves the cube of dots (10 across) after about 250 frames,
+     so most of an endless test shows no dots unless the 'end' key is pressed.

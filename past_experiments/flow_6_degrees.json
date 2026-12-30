@@ -1,0 +1,13 @@
+{
+ "name": "flow_6_dof",
+ "about": "What is left switched on of a test of optic flow in six degrees of freedom: a sideways translation through a layer of dots at 0.3 a frame, along one direction of the arena, with the yaw open (0) or closed (-1). See the notes: the old script was being debugged, and its code does not show what a description can say.",
+ "duration": 20,
+ "far": 5,
+ "background": [0, 0, 0, 1],
+ "stimuli": [
+  {"name": "pts", "kind": "points", "num": 5000000,
+   "extent": [[-1581.1388, 1581.1388], [-5, 5], [-1581.1388, 1581.1388]], "size": 4, "color": 1}
+ ],
+ "vary": {"pts.gain": [0, -1]},
+ "fixed": {"pts.slip": -0.3, "pts.relative": false, "pts.anchor": "arena"}
+}

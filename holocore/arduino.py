@@ -27,7 +27,8 @@ class Arduino():
             self.waiting = self.serial_waiting
 
     def serial_read(self, channel=0):
-        self.ard.write(chr(channel * 2))  # request reading the channel
+        # request reading the channel (bytes: pyserial takes no str in Python 3)
+        self.ard.write(bytes([channel * 2]))
         return ord(self.ard.read(1))
 
     def dummy_read(self, channel=0):

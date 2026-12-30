@@ -1,0 +1,82 @@
+{
+ "name": "grating sf tuning",
+ "about": "A grating that drifts at 3 Hz (11.5 degrees a cycle) at 11 azimuths from 90 degrees on one side to 90 on the other, in front of a field of dots. Despite its name no spatial frequency varies. Between the tests the fly steers a bar with its wingbeats.",
+ "devices": {
+  "preset": "rigid tether"
+ },
+ "duration": 1,
+ "far": 3,
+ "record": false,
+ "stimuli": [
+  {
+   "name": "pts",
+   "kind": "points",
+   "num": 5000,
+   "extent": [
+    [
+     -20,
+     20
+    ],
+    [
+     -5,
+     5
+    ],
+    [
+     -5,
+     5
+    ]
+   ],
+   "size": 4,
+   "color": 1
+  },
+  {
+   "name": "grating",
+   "kind": "patch",
+   "wavelength": 11.4592,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "rbar",
+   "kind": "cylinder",
+   "dist": 0.8,
+   "bottom": -51.34,
+   "top": 51.34,
+   "pattern": {
+    "kind": "bar",
+    "width": 10.71,
+    "value": 255,
+    "length": 1440
+   }
+  }
+ ],
+ "vary": {
+  "grating.azimuth": [
+   90,
+   72,
+   54,
+   36,
+   18,
+   0,
+   -18,
+   -36,
+   -54,
+   -72,
+   -90
+  ]
+ },
+ "fixed": {
+  "pts.gain": -1,
+  "grating.gain": 0
+ },
+ "rest": {
+  "duration": 1,
+  "fixed": {
+   "rbar.gain": 0,
+   "rbar.wingbeat": -57.3
+  }
+ }
+}

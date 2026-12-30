@@ -1,1 +1,11 @@
 .venv/
+__pycache__/
+*.pyc
+
+# recordings, videos and run records made on this computer
+data/
+desk_data/
+test.mp4
+
+# the display settings that the window remembers between runs
+holocube_gui.json

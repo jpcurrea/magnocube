@@ -1,0 +1,37 @@
+natural_images  <-  old_3/natural_images_exp.pyx
+
+1. FILE: old_3/natural_images_exp.pyx (the newest of the old ones). old_7/natural_images_exp.pyx is the same file
+   (same md5). old_5/natural_images_exp.py has another md5 but the same text line for line (I read all of old_5
+   and old_3 from line 46 on): no difference.
+2. FRAME RATE: hc.scheduler.freq, 120 assumed; the times are in seconds. TESTS: old = one for every .png file in
+   ./experiments/calibrations (lines 67-72, 133), a number that the script does not say; description 1, for the
+   first .png of that folder (see MISSING).
+3. EXACT, for each picture: a cylinder from -36 to 36 degrees, radius 1, the picture in grays (lines 74-89);
+   gain 0 (line 61; never changed), so the picture turns with the fly; 75 s (line 49); the jump of 180 degrees
+   at 37.5 s (lines 92-93, 136) as a wave 'step'; the contrast dip (lines 95-107, 146) as a wave 'dip' with delay
+   30, ramp 6.75, pause 1.5; far 3; no rest. Checked against the old arrays.
+4. APPROXIMATE:
+   - the picture: brought to the next power of 2 in width ("length": "power of 2") with the resize of PIL, where
+     the old script has scipy.signal.resample (lines 76-78), and the contrast in steps of 0.01: both as in the
+     notes of compass.
+5. MISSING:
+   - WHICH PICTURES. The old script takes every .png of a folder, in the order of os.listdir (lines 67-71), and
+     makes a cylinder and a test for each. A description still has to name each file as a stimulus. What it
+     can say now is "the n-th file of the folder": the one stimulus here has "fn": "experiments/calibrations/*.png", the pattern of the old script,
+     with "index": 0, which is the first .png in the order of the names. (The old order is that of os.listdir,
+     which is the order of the names on most Windows computers and not on every computer.) build looks for the
+     folder next to the experiment script and then in the folder that the program is started in, which is where
+     the old script looked. So the script made from this description runs if the folder is there, and shows its
+     first picture only. For all of them, write a stimulus for each file (the same with "index": 1, and so on)
+     and list them all in "choose". In the magnocube repository on GitHub (experiments/
+     calibrations) there is one .png, compass.png (927 by 250, so 1024 columns), and with that folder the one
+     stimulus here is all of the old experiment; the folder of the rig may have had more. (The compass script
+     reads ./calibrations/compass.png, another folder.)
+     Still needed: an image pattern that takes all the files of a folder, for which script() makes one cylinder
+     for each file and "choose" can name them all at once (like "choose": {"picture": "picture_*"}).
+6. BUGS:
+   - gain 0 with a picture that is meant as a panorama looks like a slip: the docstring is of another experiment
+     and says nothing, line 115 sets the gain of fly_heading to 0 as well, and the line that would set the
+     gain of bg to -1 is commented out (line 116). As it is, the picture is fixed on the eye of the fly and only
+     the jump and the dip change what it sees. The description has what the code does: gain 0.
+   - line 91, "a 90 degree rotation": it is 180 (line 93).

@@ -1,0 +1,26 @@
+blurred_edge_blur_mseq  <-  cur_1/blurred_edge_blur_mseq_exp.py (the only version)
+
+1. FILE: cur_1/blurred_edge_blur_mseq_exp.py. No other version.
+2. FRAME RATE: hc.scheduler.freq, 120 assumed. HERE IT MATTERS: the edge takes one step a frame, and the power of
+   the m-sequence comes from the number of frames (line 102: ceil(log2(10 * freq + 1)) = 11 at 120 Hz, 10 at 60).
+   The description gives the power 11. TESTS: old 12, description 12 (2 edges x 6 blurs), same order (lines 168-210).
+3. EXACT: the two cylinders (edge_on, edge_off: 256 columns, the jump at column 128 = azimuth 180, build.edge gives the same 256 values as lines 112-140; grays; dist 2; all the height of the walls; 64 divisions); gain 0; the edge starts at 180 degrees (line 180) and steps 5
+   degrees a frame (SCALE = 5, line 177), to one side or the other as an m-sequence of 2 ** 11 - 1 says (its first
+   1200 values), with "shift": 1, which is the default of tools.mseq that line 172 leaves as it is (checked: the
+   angles of all 1200 frames are those of the old script within 1e-13 degrees, and the light is the same on
+   every frame; with shift 0 the edge is 10 degrees off and the light differs on half of the frames); the reference light 0 is white on the frames of a step one way (mseq > 0, line 175) and black on
+   the others, which is light = the name of the stimulus; the blurs: the old standard deviations 0, 1, 2, 4, 8, 16 columns of 256 are 0, 1.40625, 2.8125, 5.625, 11.25, 22.5 degrees (columns * 360 / 256), which build turns back into exactly those columns; 10 s; far 3; no rest.
+   The light follows a stimulus by its name, and that can be the name of a choice now: "light": "edge" with
+   "choose": {"edge": ["edge_on", "edge_off"]}. So the 12 tests are one group, in the old order (the edge is the
+   outer loop and the blur the inner one).
+   Bookkeeping that every description changes and that is not counted below: build stores its own keys for a test (<stimulus>_gain, _velocity, _blur, _orientation ...) and not the old ones; each cylinder has a virtual object of its own name; build always draws the stimulus around the fly in the video display (camera.get_background).
+4. APPROXIMATE:
+   - the light is not put out between tests in the old script (it keeps the last value of the sequence until the
+     next test starts); build makes it black at the end of every test.
+5. MISSING: nothing of the stimulus.
+6. BUGS:
+   - lines 170-172: which_seq is 0 for the ON edge and 1 for the OFF edge, and both are stored. But tools.mseq has
+     one sequence only for a power of 11 (one tap), and wraps both numbers to it: the two edges had the SAME
+     sequence. The description says so plainly: "which": 0 for both. (The port in the repo,
+     magno_experiments/blurred_edge_blur_mseq_exp.py, still says in its docstring that they differ.)
+   - the stored 'mseq' is in radians a frame (the sequence times 5 degrees), not -1 and 1.

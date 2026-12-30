@@ -1,0 +1,13 @@
+bg_contrast_on_bar_tracking.json
+1. FILE: old_4/bg_contrast_on_bar_tracking_exp.pyx. old_6: the same text. (.pyx: the scheduler does not load it.)
+   Its code is that of bar_on_wf_feedback_exp.py~ line for line; only lines 1 and 7 of the docstring differ. Against bar_on_wf_feedback_exp.py: line 161 has hc.camera.set_ring_params in place of hc.camera.import_config, and one commented line less. The same experiment.
+2. FRAME RATE: 120 (line 37, DURATION * hc.scheduler.freq: 720 frames). TESTS: old 56 (7 background gains x 8 starts), description 56, same order.
+3. EXACT: bg: 128 random stripes (an m-sequence picked at random, the first column dark) in the blue only, radius 2, from -36 to 36 degrees; bar: opaque black, columns 26 to 37 of 128 (33.75 degrees wide, its middle at 90), radius 1, in front; the bar in open loop (gain 0); the 7 gains of bg; the 8 starts; still for 2 s; black background, far 3, 6 s.
+4. APPROXIMATE:
+   - the place of the bar is written center 88.59375, width 33.75 to get columns 26 to 37: build.bar counts a column by its left edge and takes both ends in, so center 90 gives 13 columns. What is drawn is exact. build.py: count a column by its middle.
+5. MISSING: nothing that the fly sees.
+6. BUGS:
+   - line 1 says the effect of the contrast of the background: no contrast varies anywhere in the code. It is an unfinished copy of bar_on_wf_feedback. Described as written. (build could vary it: bg.contrast in vary.)
+   - lines 29, 147: its folder and its name are "WF feedback OL dark bar", those of bar_on_wf_feedback. The description is named "bg contrast on bar tracking" so that the two do not share a button and a data folder.
+   - line 124: starting_oris = (pi / 2) * arange(8): the 4 cardinal directions, each twice. Kept as written.
+   - lines 116, 119: linspace takes the end point in: the triangle ran at 2.003 Hz. Description: 2 Hz (0.67 degrees apart at most).

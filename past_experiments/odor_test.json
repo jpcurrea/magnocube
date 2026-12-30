@@ -1,0 +1,14 @@
+{
+ "name": "test",
+ "about": "A test of the odor valves: a natural image around the fly (the first .jpg of experiments/natural_images) that stays put in the arena, with the odor on all through. The test has no end.",
+ "devices": {"odor": {"odor": 1, "air": 0}},
+ "duration": "endless",
+ "far": 3,
+ "background": [0, 0, 0, 1],
+ "record": false,
+ "stimuli": [
+  {"name": "natural", "kind": "cylinder", "dist": 1,
+   "pattern": {"kind": "image", "fn": "experiments/natural_images/*.jpg", "index": 0, "length": "power of 2"}}
+ ],
+ "fixed": {"natural.gain": -1, "natural.anchor": "arena", "odor": true}
+}

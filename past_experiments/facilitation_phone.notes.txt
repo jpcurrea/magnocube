@@ -1,0 +1,17 @@
+facilitation_phone.json
+
+1. FILE
+   Describes phone\facilitation_exp.py. It is cur_2\facilitation_exp.py (facilitation.json) with one
+   change: the DAQ output 'holostim_writer' is set to 255 when a test starts (line 202) and to 0 when it
+   ends (line 214). So "devices": {"preset": "phone"}: no camera, the DAQ with its pulse (channel
+   'holostim_writer' and value 255 are the defaults of the device), the reference light on in tests.
+   The two are the same experiment; they are both here because the devices differ.
+
+2. FRAME RATE AND TESTS
+   60 frames a second ("# 60 fps", line 33). Tests: 25 in the old script, 25 in the description. No rest.
+
+3. EXACT, 4. APPROXIMATE, 5. MISSING, 6. BUGS
+   All as in facilitation.notes.txt, and besides:
+   EXACT: the pulse of the DAQ during each test, and its recording into the data file (line 172).
+   APPROXIMATE: the old script writes the DAQ before the light at the start and the light after the DAQ
+   at the end; build has its own order. Both happen within the same frame.

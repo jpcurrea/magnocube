@@ -1,0 +1,10 @@
+fourier_feedback_LD.json
+1. FILE: old_4/fourier_feedback_LD_exp.py. old_6: the same text. fourier_feedback_HD is the same experiment with 512 stripes and the bar straight ahead.
+2. FRAME RATE: 120 (line 32, DURATION * hc.scheduler.freq). TESTS: old 50 = 48 (12 starts x 2 gains of the bar x 2 of the background) + 2 (the background alone, 2 gains); description 50, same order, in two groups.
+3. EXACT: bg: 128 random stripes (an m-sequence picked at random) in the blue only, radius 2, from -36 to 36 degrees; bar: columns 26 to 37 of 128 (33.75 degrees), its middle at 90 degrees (lines 99-106), a piece of the m-sequence of bg picked at random, in the blue, opaque, radius 1 (what window of bg, width 30, center 90 makes: that function is the port of these lines); gains -1 and 0 for each; starts 0 to 330 by 30; still for 2 s, then a triangle of 15 degrees to either side at 2 Hz; in the last 2 tests the bar is not shown and bg has the triangle; black background, far 3, 6 s.
+4. APPROXIMATE: none.
+5. MISSING: nothing that the fly sees. The old folder and name are "fourier feedback" (line 24), kept as the name.
+6. BUGS:
+   - lines 38, 43: ts = linspace(0, 6, 720) takes the end point in, so the triangle ran at 2.003 Hz. Description: 2 Hz, which it means (0.67 degrees apart at most).
+   - line 191: 'start_angle': 0 is stored in every test, though the start varies.
+   - the docstring (lines 1-8) is that of bar_exp (8 azimuths, a sine); the code has 12 starts and a triangle.

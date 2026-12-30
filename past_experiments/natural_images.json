@@ -1,0 +1,40 @@
+{
+ "name": "natural images",
+ "about": "Each picture of a folder around the fly in open loop for 75 s. Half way it jumps by 180 degrees, hidden by a dip of its contrast to 0 (down from 30 s, at 0 from 36.75 to 38.25 s, up until 45 s). There is one stimulus here, for the first .png of experiments/calibrations (\"index\": 0): write one more for each further file (\"index\": 1, 2 ...) and list them in \"choose\".",
+ "duration": 75,
+ "far": 3,
+ "stimuli": [
+  {
+   "name": "picture_1",
+   "kind": "cylinder",
+   "bottom": -36,
+   "top": 36,
+   "pattern": {
+    "kind": "image",
+    "fn": "experiments/calibrations/*.png",
+    "index": 0,
+    "length": "power of 2"
+   }
+  }
+ ],
+ "choose": {
+  "picture": [
+   "picture_1"
+  ]
+ },
+ "fixed": {
+  "picture.gain": 0,
+  "picture.wave": {
+   "kind": "step",
+   "amplitude": 180,
+   "delay": 37.5
+  },
+  "picture.contrast": {
+   "kind": "dip",
+   "amplitude": 1,
+   "delay": 30,
+   "ramp": 6.75,
+   "pause": 1.5
+  }
+ }
+}

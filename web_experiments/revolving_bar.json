@@ -1,0 +1,14 @@
+{
+  "name": "web revolving bar",
+  "about": "A motion defined bar that revolves on a background, on a phone.",
+  "duration": 6,
+  "stimuli": [
+    {"name": "bg", "kind": "cylinder", "dist": 2,
+     "pattern": {"kind": "random_stripes", "length": 512}},
+    {"name": "bar", "kind": "cylinder", "order": 1,
+     "pattern": {"kind": "window", "of": "bg", "width": 30, "center": 0}}
+  ],
+  "vary": {"bg.gain": [-1, 0], "bar.velocity": [-90, 90]},
+  "fixed": {"bar.gain": 0, "bar.start": 0},
+  "rest": {"duration": 2, "fixed": {"bg.gain": -1}}
+}

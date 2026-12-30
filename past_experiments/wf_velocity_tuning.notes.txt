@@ -1,0 +1,10 @@
+wf_velocity_tuning.json
+1. FILE: old_6/wf_velocity_tuning_exp.py (the only one).
+2. FRAME RATE: 120 (line 31). TESTS: old 50 (2 backgrounds x 25 velocities), description 50, same order.
+3. EXACT: two cylinders of random stripes, 128 and 512 of them, in the blue, radius 2, from -36 to 36; still for 1 s and then 3 s at -540 to 540 deg/s by 45 (pi/4 * arange(-12, 13) rad/s); gain -1; black background; far 3; 4 s.
+4. APPROXIMATE:
+   - lines 105-111: no test sets the motion parameters of 'bg', so it keeps the start angle of when the script loaded: every test starts with the pattern at the same place in the arena. Description: "bg.anchor": "experiment", which lines every test up with the heading that the fly has when the experiment starts: the same place in the arena for all 50 tests, as in the old script, but that place is where the fly heads when the experiment starts and not where it headed when the script was loaded. That is the nearest that a description has ("arena" would be the angle 0 for all tests, which is as near). With random stripes the fly cannot tell.
+5. MISSING: none.
+6. BUGS:
+   - line 87: bg_vals stores the m-sequence of the second cylinder only (the variable mseq is used again at line 68).
+   - the docstring (lines 1-7) is of another experiment (a bar, a blur).

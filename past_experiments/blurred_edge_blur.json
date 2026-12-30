@@ -1,0 +1,53 @@
+{
+ "name": "blurred_edge_blur_exp",
+ "about": "Open loop responses to a revolving edge with different degrees of gaussian blur. The edge has one maximum contrast edge and a continuous gradient the rest of the way around (256 columns, grays, radius 2).",
+ "duration": 10,
+ "far": 3,
+ "stimuli": [
+  {
+   "name": "edge_on",
+   "kind": "cylinder",
+   "dist": 2,
+   "pattern": {
+    "kind": "edge",
+    "polarity": "on",
+    "at": 180,
+    "length": 256
+   }
+  },
+  {
+   "name": "edge_off",
+   "kind": "cylinder",
+   "dist": 2,
+   "pattern": {
+    "kind": "edge",
+    "polarity": "off",
+    "at": 180,
+    "length": 256
+   }
+  }
+ ],
+ "choose": {
+  "edge": [
+   "edge_on",
+   "edge_off"
+  ]
+ },
+ "vary": {
+  "edge.velocity": [
+   -135,
+   135
+  ],
+  "edge.blur": [
+   0.0,
+   1.40625,
+   2.8125,
+   5.625,
+   11.25,
+   22.5
+  ]
+ },
+ "fixed": {
+  "edge.gain": 0
+ }
+}

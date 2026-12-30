@@ -1,0 +1,21 @@
+bit_plane_test  <-  cur_1/bit_plane_test_exp.py (the only version)
+
+1. FILE: cur_1/bit_plane_test_exp.py. No other version.
+2. FRAME RATE: hc.scheduler.freq (the docstring says a DLP at 120 Hz). The length is in seconds in the old script
+   (HOLD_SEC = 3.0, line 17), so the description does not depend on it. TESTS: old 11, description 11, same order.
+3. EXACT: the 11 gray levels (level / 31 for 0, 1, 2, 4, 8, 16, 15, 16, 7, 8, 31) as the background of a test of 3 s
+   each; no stimulus, no camera, no data (devices "display only", record false); black [0, 0, 0, 1] at the start,
+   and black again after the experiment (line 38, exp_ends: "end_background": [0, 0, 0, 1]).
+4. APPROXIMATE:
+   - the old script never calls hc.window.set_far; build sets far (5 by default) and puts it back to 1 at the end.
+     Nothing is drawn, so this shows nowhere.
+5. MISSING:
+   - line 45: each test prints its level and a note ("G2 only", "G5 only -> should be slightly BRIGHTER than 15").
+     The level and the note are now the "data" of each test ("fixed": {"data": {"level": 16, "note": "G5 only
+     -> ..."}}), the notes letter for letter as in the old script (they are also still in the "about" of each
+     group, which build writes as a comment into the script). build keeps the data of a test with the test in the
+     data file and does not print them: when the test runs it still prints "background 0.0323, 0.0323, 0.0323".
+     And with "record": false no data file is written (the old script wrote none either). So the level and the
+     note are in the description and in the script, and not on the screen. Still needed for that: a text of a
+     test that is printed.
+6. BUGS: none seen.

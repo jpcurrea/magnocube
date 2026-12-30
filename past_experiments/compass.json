@@ -1,0 +1,35 @@
+{
+ "name": "compass",
+ "about": "A picture of a compass around the fly, still in the arena, for 75 s. Half way it jumps by 180 degrees, hidden by a dip of its contrast to 0 (down from 30 s, at 0 from 36.75 to 38.25 s, up until 45 s).",
+ "duration": 75,
+ "far": 3,
+ "stimuli": [
+  {
+   "name": "bg",
+   "kind": "cylinder",
+   "bottom": -36,
+   "top": 36,
+   "pattern": {
+    "kind": "image",
+    "fn": "./calibrations/compass.png",
+    "length": "power of 2"
+   }
+  }
+ ],
+ "fixed": {
+  "bg.gain": -1,
+  "bg.anchor": "arena",
+  "bg.wave": {
+   "kind": "step",
+   "amplitude": 180,
+   "delay": 37.5
+  },
+  "bg.contrast": {
+   "kind": "dip",
+   "amplitude": 1,
+   "delay": 30,
+   "ramp": 6.75,
+   "pause": 1.5
+  }
+ }
+}

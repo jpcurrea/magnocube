@@ -1,0 +1,15 @@
+blurred_edge  <-  cur_2/blurred_edge_exp.py
+
+1. FILE: cur_2/blurred_edge_exp.py. No other version of this name. Same design as cur_1/blurred_edge_blur_exp.py (there the gain is a loop over [0] and the camera.get_background line is commented out).
+2. FRAME RATE: hc.scheduler.freq, 120 assumed (magnetic tether). The length is in seconds (DURATION = 10) and the
+   velocity in radians a second, so the description does not depend on it. TESTS: old 24, description 24
+   (2 edges x 2 velocities x 6 blurs), same order of the loops (lines 117-145).
+3. EXACT: the two cylinders (edge_on, edge_off: 256 columns, the jump at column 128 = azimuth 180, build.edge gives the same 256 values as lines 68-89; grays; dist 2; all the height of the walls; 64 divisions); gain 0 (open loop), set at the start of every test; velocity -135 and
+   135 deg/s (SPEED = 135 * pi / 180 rad/s, the same array of angles for add_motion); the blurs: the old standard deviations 0, 1, 2, 4, 8, 16 columns of 256 are 0, 1.40625, 2.8125, 5.625, 11.25, 22.5 degrees (columns * 360 / 256), which build turns back into exactly those columns; 10 s; far 3;
+   background [0, 0, 0, 0]; no rest; gray [.5, .5, .5, 1] and far 1 at the end.
+   Bookkeeping that every description changes and that is not counted below: build stores its own keys for a test (<stimulus>_gain, _velocity, _blur, _orientation ...) and not the old ones; each cylinder has a virtual object of its own name; build always draws the stimulus around the fly in the video display (camera.get_background).
+4. APPROXIMATE: nothing.
+5. MISSING: nothing. (The data keys 'stim', 'velo', 'std', 'rot_gain' of the old tests have other names in a
+   build file: which edge showed is edge_on_gain / edge_off_gain being a number or nan.)
+6. BUGS: none seen. The docstring speaks of "clockwise, counterclockwise, or still" and of a closed loop gain;
+   the code has neither a still test nor a gain of -1.

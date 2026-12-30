@@ -1,0 +1,36 @@
+natural_images_blurred  <-  old_3/natural_images_blurred_exp.pyx
+
+1. FILE: old_3/natural_images_blurred_exp.pyx (the newest of the old ones). old_7/natural_images_blurred_exp.pyx is
+   the same file (same md5). old_5/natural_images_blurred_exp.py has another md5 but the same text line for line,
+   as I read both: no difference.
+2. FRAME RATE: hc.scheduler.freq, 120 assumed; the length is in seconds (DURATION = 15). TESTS: old 6 (1 picture
+   x 6 blurs, lines 139-163), description 6, same order.
+3. EXACT: one cylinder from -36 to 36 degrees, radius 1, a picture in grays; 6 tests of 15 s; far 3; no rest.
+   Where the picture is: the old script never turns the cylinder (no set_ry in lines 150-155; no virtual
+   object: lines 65-66 are commented out), so it sits at the angle 0 of the arena in every test: gain -1, which
+   keeps it still in the arena, with "bg.anchor": "arena", which starts it from 0 and not from the heading of
+   the fly.
+   The picture is mirrored left to right before it is wrapped around the fly (line 80, img[:, ::-1]):
+   "mirror": true.
+4. APPROXIMATE:
+   - THE BLURS. Line 76: sigmas = 0, 1, 1.778, 3.162, 5.623, 10 columns (0 and the first 5 of logspace(0, 2,
+     9)). A description gives a blur in degrees, = columns * 360 / the width of the picture, and the width (the
+     next power of 2 above that of the file, lines 82-84) is not known without the file. The json has the
+     degrees FOR 1024 COLUMNS (0, 0.3515625, 0.62518, 1.11174, 1.97698, 3.515625, written out in full): multiply by 1024 / width if
+     it is another. Needed: a blur in columns, as a motion key "blur_columns" (or "blur": {"columns": 10}),
+     which is also the unit of the old scripts and of the old recordings (they store 'sigma' / 'std' in columns).
+   - the picture is resampled to the next power of 2 in width (lines 82-84): "length": "power of 2", with the
+     resize of PIL and not that of scipy, as in the notes of compass.
+   - WHICH PICTURE. Lines 69-74: the second .jpg of ./experiments/natural_images in the order of os.listdir
+     (fns[1:2]). Description: "fn": "experiments/natural_images/*.jpg", the pattern of the old script, with
+     "index": 1: the second .jpg in the order of the names, which is the order of os.listdir on most Windows
+     computers and not on every computer. In the magnocube repository on GitHub (
+     experiments/natural_images) the folder has three, HDRSequence25, 27 and 33 _preview_tonemapped.jpg, in
+     that order both ways, so the second is HDRSequence27_preview_tonemapped.jpg (927 by 250: 1024 columns,
+     for which the blurs of the json are right). If the rig showed another, put its name in "fn". build looks for the folder next to the experiment script and then in the
+     folder that the program is started in, which is where the old script looked.
+5. MISSING: nothing.
+6. BUGS:
+   - the comment of line 76 says 6 sigmas x 3 pictures = 18 tests; line 74 takes one picture, so 6.
+   - lines 97-113 make a jump and a contrast dip that no test uses (left from natural_images_exp).
+   - the docstring is of another experiment.

@@ -1,0 +1,12 @@
+grating_sf_tuning.json
+1. FILE: old_6/grating_sf_tuning_exp.py (the only one). Its first line says "# pt_flow_series_exp.py". An old holocube script for a fly on a rigid tether (no camera).
+2. FRAME RATE: 120 (lines 5-6: "1 second per test", num_frames = 120). TESTS: old 11, description 11.
+3. EXACT: a field of 5000 white dots (box (-20, 20), (-5, 5), (-5, 5), size 4) that stands still in every test; one grating patch (edge 2 at distance 1; sf=5 cycles a radian = 11.46 degrees a cycle; 3 Hz; orientation 0; gaussian window sd .35 rad = 20.05 degrees; 64 points across) at 11 azimuths from -90 to 90 by 18; far 3; 1 s tests, 1 s rest; nothing stored ("record": false).
+   Assumed about Movable_grating: as in the notes of contrast_grating (the code of holocore's Grating, which patch uses).
+4. APPROXIMATE:
+   - the side. Line 26: grating.set_ry(angle), angle from -90 to 90 (line 21). Assumed: degrees, and to the left as set_ry of holocore turns, so azimuth (which counts to the right) = -angle: 90, 72 ... -90. If it turned the other way the tests come in the reverse order; the 11 places are the same.
+   - the rest. Bars(hc.window) with its defaults (assumed, magnocube stimuli.py: a flat white rectangle .15 wide and 2 high at .8: 10.7 degrees wide, 51 up and down) is a cylinder with a bar. Line 38: hc.window.inc_yaw(hc.arduino.lmr) on every frame yaws the view by the signal in radians (inc_yaw takes its sine and cosine), with the scale that the arduino has by default (.01, none is set). Description: wingbeat -57.3 (degrees for a unit of the signal; the bar goes the other way than the view), scale .01. The sign is assumed: check that the fly holds the bar, and change the sign if it runs away.
+5. MISSING:
+   - fast=True, the default of Movable_grating (three sub-frames in the three colours of each frame, for a projector without its colour wheel): patch films are gray.
+6. BUGS:
+   - the name says sf tuning: no spatial frequency varies. It is one grating at 11 azimuths. Described as it is written.

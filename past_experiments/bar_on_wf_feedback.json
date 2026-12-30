@@ -1,0 +1,70 @@
+{
+ "name": "WF feedback OL dark bar",
+ "about": "A dark bar in open loop on a background of random stripes, whose gain varies. The bar starts at one of the 4 cardinal directions (each twice), stands still for 2 s and then swings as a triangle wave, 15 degrees to either side at 2 Hz, for 4 s.",
+ "duration": 6,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "bg",
+   "kind": "cylinder",
+   "dist": 2,
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "random_stripes",
+    "length": 128
+   }
+  },
+  {
+   "name": "bar",
+   "kind": "cylinder",
+   "order": 1,
+   "bottom": -36,
+   "top": 36,
+   "pattern": {
+    "kind": "bar",
+    "width": 33.75,
+    "value": 0,
+    "center": 88.59375,
+    "length": 128
+   }
+  }
+ ],
+ "vary": {
+  "bg.gain": [
+   -2,
+   -1,
+   -0.5,
+   0,
+   0.5,
+   1,
+   2
+  ],
+  "bar.start": [
+   0,
+   90,
+   180,
+   270,
+   360,
+   450,
+   540,
+   630
+  ]
+ },
+ "fixed": {
+  "bar.gain": 0,
+  "bar.wave": {
+   "kind": "triangle",
+   "amplitude": 15,
+   "frequency": 2,
+   "delay": 2
+  }
+ }
+}

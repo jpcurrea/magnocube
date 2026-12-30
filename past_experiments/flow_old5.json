@@ -1,0 +1,15 @@
+{
+ "name": "flow_exp",
+ "about": "Fly forwards through a cloud of dots at 0.02 a frame, steering with the arrow keys, on the rigid tether, with a white bar; the view starts turned 45 degrees to the right. Between tests the wingbeat analyzer steers the bar. The test has no end.",
+ "devices": {"preset": "rigid tether", "keys": {"turn": 2.864789, "move": 0.05, "thrust": 0.02}},
+ "duration": "endless",
+ "far": 3,
+ "record": false,
+ "stimuli": [
+  {"name": "pts", "kind": "points", "num": 10000, "extent": [[-5, 5], [-5, 5], [-5, 5]], "size": 4, "color": 1},
+  {"name": "bar", "kind": "cylinder", "dist": 0.8, "bottom": -51.34, "top": 51.34,
+   "pattern": {"kind": "bar", "width": 10.7, "value": 255, "center": 0, "length": 720}}
+ ],
+ "fixed": {"pts.gain": 0, "pts.start": 45, "bar.gain": 0, "bar.start": 45},
+ "rest": {"duration": 1, "fixed": {"bar.gain": 0, "bar.wingbeat": -57.29578}}
+}

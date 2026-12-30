@@ -1,0 +1,38 @@
+optic_flow_4_kinds.json
+
+1. FILE
+   Describes cur_2\optic_flow_4_kinds_exp.py. old_3\optic_flow_4_kinds_exp.py is the same file.
+
+2. FRAME RATE AND TESTS
+   120 frames a second ("NUM_FRAMES = 60*20  # should be about 10 seconds": 1200 frames = 10 s).
+   Tests: 5 in the old script, 5 in the description, in the same order: gain 0 then -1, each without and
+   with thrust (lines 86-113), then the one test with relative_translation False (lines 117-143).
+   Rest: 10 s (line 171).
+
+3. EXACT
+   - The layer of dots (line 34): as in optic_flow_velocity_tuning, 5 000 000 white dots in
+     [[-790.5694, 790.5694], [-2.5, 2.5], [-790.5694, 790.5694]], of size 5, which holocore draws now.
+   - SIGNS: add_motion(None, trans_speed) with a scalar is the step [0, 0, speed], z positive = forward
+     flight, so thrust = trans_speed: 0 and 0.1 (forward). A thrust of 0 is a test without translation.
+   - Test 5 (line 121, add_motion(None, SPEED, False)): gain -1, thrust 0.1, "pts.relative": false. In the
+     old and in the new camera code alike the step is then turned by start_angle - virtual_angle, so the
+     dots slide back from where the fly faced when the test started, whatever it does after.
+   - The rest: gain -1, thrust SPEED / 2 = 0.05 that the fly steers, while the dots also revolve
+     (lines 149-155): the old headings are np.linspace(0, 4 pi, 480) and the same backwards, one value
+     a frame: up to 720 degrees in 4 s and down again, over and over. "pts.angles" has those 960
+     angles, in degrees (checked: the same as the old array within 2e-15 radians; the wave sweep that
+     stood here before was up to 1.5 degrees off, because linspace counts both ends).
+   - far 5, background [0, 0, 0, 0], 10 s a test.
+
+4. APPROXIMATE
+   - Nothing.
+
+5. MISSING
+   - The names of the stored data (rot_gain, thrust_speed, relative_translation).
+   - The line that build prints for a test does not say that relative is false, so tests 4 and 5 print
+     the same.
+
+6. BUGS (for the owner)
+   - Test 5 stores 'thrust_speed': trans_speed (line 138), the variable left over from the loop above,
+     and not SPEED. They happen to be equal (0.1).
+   - The crosshair is commented out everywhere in this script; the description has none.

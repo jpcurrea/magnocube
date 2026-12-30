@@ -1,0 +1,73 @@
+{
+ "name": "motion vs luma bar wagging",
+ "about": "A motion defined bar (a 30 degree window onto random stripes) that stays still for a second and then wags 135 degrees to the back and again to the front, twice a second, on the right or on the left of the fly; on random stripes in closed or open loop, or on gray.",
+ "duration": 10,
+ "far": 5,
+ "stimuli": [
+  {
+   "name": "bg",
+   "kind": "cylinder",
+   "dist": 3,
+   "pattern": {
+    "kind": "random_stripes",
+    "length": 512
+   }
+  },
+  {
+   "name": "gray",
+   "kind": "cylinder",
+   "dist": 3,
+   "pattern": {
+    "kind": "uniform",
+    "value": 128
+   }
+  },
+  {
+   "name": "bar",
+   "kind": "cylinder",
+   "order": 1,
+   "pattern": {
+    "kind": "window",
+    "of": "bg",
+    "width": 30,
+    "center": 90
+   }
+  }
+ ],
+ "fixed": {
+  "bar.gain": 0,
+  "bar.start": -90,
+  "bar.wave": {
+   "kind": "sweep",
+   "frequency": 2,
+   "delay": 1
+  }
+ },
+ "tests": [
+  {
+   "about": "on the random stripes: the right side (amplitude -135), then the left",
+   "vary": {
+    "bg.gain": [
+     -1,
+     0
+    ],
+    "bar.wave.amplitude": [
+     -135,
+     135
+    ]
+   }
+  },
+  {
+   "about": "on gray",
+   "fixed": {
+    "gray.gain": 0
+   },
+   "vary": {
+    "bar.wave.amplitude": [
+     -135,
+     135
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "name": "mseq_test",
+ "about": "The reference light flickers as an m-sequence of 2 ** 10 - 1 frames, and the DAQ gets the same sequence on a digital output: to measure the temporal response of the display (phone rig).",
+ "far": 5,
+ "background": [
+  0.5,
+  0.5,
+  0.5,
+  1
+ ],
+ "end_background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "devices": {
+  "preset": "phone",
+  "camera": true
+ },
+ "stimuli": [],
+ "fixed": {
+  "light": {
+   "kind": "mseq",
+   "power": 10,
+   "which": 0
+  },
+  "duration": "light"
+ }
+}

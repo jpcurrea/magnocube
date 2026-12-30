@@ -1,0 +1,24 @@
+edges_open_loop  <-  old_5/edges_open_loop_exp.py (the only version)
+
+1. FILE: old_5/edges_open_loop_exp.py. No other version. Its experiment is called "edges OL" (line 48).
+2. FRAME RATE: hc.scheduler.freq, 120 assumed. IT MATTERS for what actually ran (see BUGS). TESTS: old 32,
+   description 32 (2 edges x 8 places x 2 blurs), same order (lines 133-165). The docstring says 96.
+3. EXACT: the two cylinders, as in edges_blurred: ramps of 1024 columns, 0 to 255 ('off' at azimuth 0) and 255 to
+   0 ('on'), blue only, -36 to 36 degrees, radius 1 (lines 76-88); gain 0, set once at the start of the
+   experiment (line 100), which for a gain of 0 is the same as setting it in every test; the 8 places:
+   orientations + bar_start with orientations starting at 90 degrees (lines 114, 125, 136), so starts of 90, 135
+   ... 405; the swing: 0 to 30 degrees and back (amplitude 30 / 2 times a triangle from 0 to 2, lines 117-124);
+   blurs of 0 and 200 columns of 1024 (line 74) = 0 and 70.3125 degrees; far 3; background [0, 0, 0, 1]; no rest.
+   Bookkeeping that every description changes and that is not counted below: build stores its own keys for a test (<stimulus>_gain, _blur, _orientation ...) and not the old ones, and each stimulus has a virtual object of its own name.
+4. APPROXIMATE: nothing but the three numbers under BUGS, where the description has what is meant.
+5. MISSING:
+   - lines 66-70: the script loads every .jpg of ./experiments/natural_images when it is read, and uses none of
+     them (it fails if the folder is not there). Left out.
+6. BUGS (the description has what the script evidently means; here is what it ran):
+   - line 49, DURATION = int(1.2), is 1: the tests lasted 1 s (120 frames), not 1.2 s. Meant: 0.2 s still and
+     then 1 s of swinging, 5 rounds. Ran: 0.19 s still and 0.81 s of swinging, 4 rounds.
+   - line 119, ts = np.linspace(0, DURATION, num_frames): the times are 1 / 119 s apart, so the swing started at
+     frame 23 (line 121) and went at 5 * 120 / 119 = 5.042 Hz.
+   To describe what ran, to the last digit (checked: within 1e-13 degrees on every frame): "duration": 1,
+   "frequency": 5.042016806722689, "delay": 0.19166666666666668.
+   - line 115, "bar stays still for the first second": it is 0.2 s (line 121).

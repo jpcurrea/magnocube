@@ -1,0 +1,101 @@
+{
+ "name": "motion vs luma bar wagging old5",
+ "about": "A bar that stays still for a second and then wags 180 degrees to the back and again to the front, twice a second, on the right or on the left of the fly. The bar is motion defined (a window onto random stripes), light or dark; the background is random stripes or gray and does not move in the arena.",
+ "duration": 10,
+ "far": 3,
+ "stimuli": [
+  {
+   "name": "bg",
+   "kind": "cylinder",
+   "dist": 2,
+   "bottom": -36,
+   "top": 36,
+   "pattern": {
+    "kind": "random_stripes",
+    "length": 512
+   }
+  },
+  {
+   "name": "gray",
+   "kind": "cylinder",
+   "dist": 2,
+   "bottom": -36,
+   "top": 36,
+   "pattern": {
+    "kind": "uniform",
+    "value": 128
+   }
+  },
+  {
+   "name": "motion_bar",
+   "kind": "cylinder",
+   "order": 1,
+   "bottom": -36,
+   "top": 36,
+   "pattern": {
+    "kind": "window",
+    "of": "bg",
+    "width": 30,
+    "center": 90
+   }
+  },
+  {
+   "name": "light_bar",
+   "kind": "cylinder",
+   "order": 1,
+   "bottom": -36,
+   "top": 36,
+   "divisions": 128,
+   "pattern": {
+    "kind": "bar",
+    "width": 30.9375,
+    "value": 255,
+    "center": 89.6484375,
+    "length": 512
+   }
+  },
+  {
+   "name": "dark_bar",
+   "kind": "cylinder",
+   "order": 1,
+   "bottom": -36,
+   "top": 36,
+   "divisions": 128,
+   "pattern": {
+    "kind": "bar",
+    "width": 30.9375,
+    "value": 0,
+    "center": 89.6484375,
+    "length": 512
+   }
+  }
+ ],
+ "choose": {
+  "ground": [
+   "bg",
+   "gray"
+  ],
+  "bar": [
+   "motion_bar",
+   "light_bar",
+   "dark_bar"
+  ]
+ },
+ "vary": {
+  "bar.wave.amplitude": [
+   -180,
+   180
+  ]
+ },
+ "fixed": {
+  "ground.gain": -1,
+  "ground.anchor": "arena",
+  "bar.gain": 0,
+  "bar.start": -90,
+  "bar.wave": {
+   "kind": "sweep",
+   "frequency": 2,
+   "delay": 1
+  }
+ }
+}

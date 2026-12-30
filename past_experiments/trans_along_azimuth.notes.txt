@@ -1,0 +1,40 @@
+trans_along_azimuth.json
+
+1. FILE
+   Describes cur_2\trans_along_azimuth_exp.py.
+   old_3\trans_along_azimuth_exp.py: the same experiment with other numbers: rot_gain 0 in place of -1
+   ("[0, -1][:1]") and all 12 offsets, the one of 0 included, so 12 tests.
+
+2. FRAME RATE AND TESTS
+   120 frames a second ("NUM_FRAMES = 60*20  # should be about 10 seconds": 1200 frames = 10 s).
+   Tests: 11 in the old script (offsets of 30 to 330 degrees in steps of 30, line 95 leaves 0 out), 11 in
+   the description, in the same order. No rest: add_rest is commented out (line 159).
+
+3. EXACT
+   - The layer of dots (line 36): 5 000 000 white dots in
+     [[-790.5694, 790.5694], [-2.5, 2.5], [-790.5694, 790.5694]], of size 5, which holocore draws now.
+   - The translation, lines 97-101 and 105. SIGNS: the old step is the row vector [0, 0, SPEED] times
+     yaw_mat = [[cos, 0, sin], [0, 1, 0], [-sin, 0, cos]], which is [-SPEED sin(offset), 0, SPEED cos(offset)]
+     on every frame. build.travel makes the step [-right, -up, forward] with forward = thrust cos(direction)
+     and right = thrust sin(direction). So thrust = SPEED = 0.1 and direction = the offset in degrees give
+     the same three numbers: checked for all 11 offsets, the largest difference is 4e-17. In words: z
+     positive is forward flight, x negative is the dots sliding to the left of the fly, which is the fly
+     moving to its right; so an offset of 90 degrees is a flight to the right, 180 backwards, 270 to the
+     left. The slip stays unused: the translation is a thrust with a direction.
+   - relative is the default (true) in both: the direction is counted from where the fly faces on each
+     frame, so the fly steers. pts.gain -1 is the rot_gain (line 104).
+   - The crosshair (lines 43-61): cylinder at dist 4, gain 0, a white vertical line: the bar pattern
+     draws exactly the columns 0, 1, 253, 254, 255 of 256 (checked).
+   - far 5, background [0, 0, 0, 0], 10 s a test.
+
+4. APPROXIMATE
+   - The crosshair is on for the whole experiment in the old script; here it is in every test.
+
+5. MISSING
+   - The two ticks of the crosshair (lines 50-51): one row high, columns 125-130, bottom and top row.
+     A pattern of a description has no rows.
+   - The names of the stored data (rot_gain, thrust_speed, offset_angle in radians). build stores
+     pts_direction (radians), pts_thrust, pts_gain and pts_position.
+
+6. BUGS (for the owner)
+   - None in the tests. The rest (commented out) would store the rot_gain left over from the loop.

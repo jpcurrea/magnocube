@@ -12,13 +12,16 @@ from numpy import *
 import sys
 import importlib
 
+from holocore import provenance
+
 
 class Test:
     """Hold all the commands for a test or rest.
 
     """
 
-    def __init__(self, name, num_frames, starts=None, middles=None, ends=None, exp=None, pos=0):
+    def __init__(self, name, num_frames, starts=None, middles=None, ends=None, exp=None, pos=0,
+                 kind='aux'):
         if ends is None:
             ends = []
         if middles is None:
@@ -33,6 +36,9 @@ class Test:
         self.mids = [[mid[0], mid[1:]] for mid in middles]
         self.exp = exp
         self.pos = pos
+        # what this is in a running experiment: 'test', 'rest', 'exp_start',
+        # 'exp_end', or 'aux' for the small steps in between
+        self.kind = kind
         self.do_frame = self.do_frame_new
 
     def __repr__(self):
@@ -106,9 +112,10 @@ class Experiment:
         self.rest = []  # rest is like a single test to be performed in between each test
         self.experiment = []  # this is just start and end funcs to execute before and after the whole experiment
         name = '%s' % ('pre-' + self.name)
-        self.starts = Test(name, 1, starts, [], [])
+        self.starts = Test(name, 1, starts, [], [], kind='exp_start')
         name = '%s' % ('post-' + self.name)
-        self.ends = Test(name, 1, [], [], ends)
+        self.ends = Test(name, 1, [], [], ends, kind='exp_end')
+        self.source_file = None  # the script that defined this experiment
 
     def __repr__(self):
         return f'{self.name} (Experiment class)'
@@ -123,7 +130,8 @@ class Experiment:
             starts = []
 
         if name is None: name = '{} - {:>2}'.format(self.name, len(self.tests) + 1)
-        self.tests.append(Test(name, num_frames, starts, middles, ends, exp=self, pos=len(self.tests)))
+        self.tests.append(Test(name, num_frames, starts, middles, ends, exp=self, pos=len(self.tests),
+                               kind='test'))
         self.num_tests = len(self.tests)
 
     def add_rest(self, name=None, num_frames=0, starts=None, middles=None, ends=None):
@@ -137,7 +145,7 @@ class Experiment:
 
         if name is None:
             name = '%s - %d' % (self.name, len(self.tests) + 1)
-        self.rest.append(Test(name, num_frames, starts, middles, ends))
+        self.rest.append(Test(name, num_frames, starts, middles, ends, kind='rest'))
 
 
 class Scheduler:
@@ -148,10 +156,17 @@ class Scheduler:
         self.idles = []
         self.frame = 0  # the frame number in a rest or test
         self.test_list = []  # tests, rests, or idles to do
+        self.camera = None
+        self.running_exp = None  # the experiment that is running, if any
+        self.test_num = 0  # how many of its tests have run
 
-    def start(self, window, control, randomize=True, freq=120, default_rest_time=3, beep_ind=-1, beep_file=None):
-        """Start the scheduler (not an experiment)"""
+    def start(self, window, control, randomize=True, freq=120, default_rest_time=3, beep_ind=-1, beep_file=None,
+              camera=None):
+        """Start the scheduler (not an experiment). With a camera
+        (holocore.camera.Camera) for tracking the heading of a fly,
+        the control window also plots that heading."""
         self.freq = freq
+        self.camera = camera
 
         self.window = window
         self.control = control
@@ -168,7 +183,14 @@ class Scheduler:
         # self.control.add_button('Abort', (self.abort_exp, []), (10,3,1,2), color=[128,64,64], shortcut=(key.BACKSPACE, True))
         self.control.add_button('Abort', self.abort_exp, (10,3,1,2), color=[128,64,64], shortcut='backspace')
         self.control.add_button('Print keys', [self.print_keys], (10,3,2,2), color=[64,128,64], shortcut='p')
+        self.control.add_button('Quit', self.quit_all, (10,3,3,2), color=[192,96,96], shortcut='escape')
+
         # self.control.add_button('Change idle', (self.change_idle, []), (10,3,3,2), color=[64,64,128], shortcut=(key.QUOTELEFT, True))
+        # add a line graph for plotting the fly's heading
+        if self.camera is not None:
+            self.heading_graph = self.control.add_line_graph(
+                name='Heading (degrees)', y_range=(-180, 180), wrap=360,
+                source=self.camera.get_heading_deg)
 
 
         # add a default idle that does nothing
@@ -196,12 +218,28 @@ class Scheduler:
                      fn.endswith(suffix) and not fn.startswith(('.', '#'))]  # pick the files that are exps or rests
             paths.sort(
                 key=lambda p: '0' if p.endswith('rest') else '1' + p)  # sort the pathnames, rests first, then exps
-            sys.path.append(os.getcwd() + '/' + dir_name[:-1])
+            if os.path.isabs(dir_name):
+                sys.path.append(dir_name[:-1])
+            else:
+                # written this way, the names of the experiments start with the folder
+                sys.path.append(os.getcwd() + '/' + dir_name[:-1])
             curr_dir = os.getcwd()
+            # where the program was started: a script can name a file from there
+            self.start_dir = curr_dir
             os.chdir(dir_name)
             for path in paths:
+                # with a recorder, each script starts from its own seed, so
+                # that its random patterns can be made again
+                if provenance.recorder.active:
+                    provenance.recorder.seed_load(path)
                 importlib.import_module(path)
             os.chdir(curr_dir)
+            # an experiment made with holocore.build that was never added
+            build = sys.modules.get('holocore.build')
+            if build is not None:
+                for exp in build.not_added():
+                    print(f"WARNING: {exp.name} was made and never added to the scheduler: "
+                          f"end its script with exp.add()")
 
         for exp_ind, exp in enumerate(self.exps):
             print(f'{exp_ind=} {exp.name=}')
@@ -220,6 +258,8 @@ class Scheduler:
             name = inspect.getouterframes(inspect.currentframe())[1][1]  # get the file path that called save_exp
             name = name.rsplit('/')[-1].rsplit('.')[0]  # get its name without '.py'
         self.exps.append(Experiment(name, starts, ends))
+        # remember which script this came from, to store it with the data
+        self.exps[-1].source_file = os.path.abspath(sys._getframe(1).f_code.co_filename)
         print('{:<8} - {}'.format(len(self.exps), name))
 
     def add_test(self, num_frames, starts, middles, ends):
@@ -256,11 +296,23 @@ class Scheduler:
 
         exp = self.exps[exp_ind]
 
+        # with a recorder, seed this run and take stock of the scripts
+        recorder = provenance.recorder
+        if recorder.active:
+            try:
+                recorder.begin_run(exp)
+            except Exception as err:
+                print(f'provenance  - PROBLEM at the start of {exp.name}: {err!r}')
+
         # determine the order
         if self.randomize:
             order = random.permutation(exp.num_tests)
         else:
             order = arange(exp.num_tests)
+        if recorder.active:
+            order = recorder.set_order(order)
+        self.running_exp = exp
+        self.test_num = 0
 
         # do we have a built-in rest frame?
         if len(exp.rest) == 0:
@@ -296,10 +348,30 @@ class Scheduler:
 
     def show_frame(self, _dt=0):
         """Execute everything to display a frame, called continuously."""
-        if self.test_list[0].do_frame(self.frame):  # the frame is still inbounds
+        test = self.test_list[0]
+        if self.frame == 0 and test.kind == 'test':
+            self.mark_event('TEST_START')
+        if test.do_frame(self.frame):  # the frame is still inbounds
             self.frame += 1  # so add one
         else:  # or it is exceeded
+            if test.kind == 'test':
+                self.mark_event('TEST_STOP')
+                self.test_num += 1
             self.pop_test_list()  # so pop to the next test
+            if test.kind == 'exp_end':
+                self.finish_run()
+
+    def mark_event(self, name):
+        """Tell the camera about a key moment, for its record of the
+        events at each video frame."""
+        if self.camera is not None and self.running_exp is not None:
+            self.camera.mark_event(name, test=self.test_num)
+
+    def finish_run(self, aborted=False):
+        """The experiment is over: seal its files, if there is a recorder."""
+        self.running_exp = None
+        if provenance.recorder.active:
+            provenance.recorder.end_run(aborted=aborted)
 
     def end_exp(self, exp_ind):
         """Finish an experiment"""
@@ -317,9 +389,20 @@ class Scheduler:
     def abort_exp(self, printit=True):
         if printit: print(' Abort '.center(80, 'X'))
         self.test_list[0].do_ends()  # end the running test (without reaching the final frame)
+        if self.running_exp is not None:
+            if self.test_list[0].kind == 'test':
+                self.mark_event('TEST_STOP')
+            self.mark_event('ABORT')
         if len(self.test_list) > 1:
             self.test_list[-1].do_ends()  # this should end the running exp, without reaching the final test
         self.pop_test_list(clear=True)
+        if self.running_exp is not None:
+            self.finish_run(aborted=True)
+
+    def quit_all(self, printit=True):
+        if printit: print(' Quit '.center(80, 'X'))
+        self.abort_exp(printit=printit)
+        pyglet.app.exit()
 
     def change_idle(self, num=1):
         """Pop the first rest and put it at the end."""

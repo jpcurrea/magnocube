@@ -1,0 +1,16 @@
+{
+  "name": "web saccade gain",
+  "about": "A bar that changes its gain for a moment whenever the fly makes a saccade, on a phone.",
+  "duration": 10,
+  "stimuli": [
+    {"name": "bg", "kind": "cylinder", "dist": 2,
+     "pattern": {"kind": "random_stripes", "length": 512}},
+    {"name": "bar", "kind": "cylinder", "order": 1,
+     "pattern": {"kind": "bar", "width": 30, "value": 255, "center": 0}}
+  ],
+  "triggers": [{"name": "turn", "kind": "saccade", "by": "velocity", "threshold": 300}],
+  "when": [{"trigger": "turn", "duration": 0.2, "refractory": 0.3, "set": {"bar.gain": 0}}],
+  "vary": {"turn.bar.gain": [-1, 0, -2]},
+  "fixed": {"bg.gain": -1, "bar.gain": -1},
+  "signals": ["angular_velocity"]
+}

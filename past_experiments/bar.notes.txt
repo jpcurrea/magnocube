@@ -1,0 +1,18 @@
+bar.json
+1. FILE: old_4/bar_exp.py. old_6/bar_exp.py is the same text (only the line endings differ).
+2. FRAME RATE: 120 (line 24, DURATION * hc.scheduler.freq, comment "120 fps"). TESTS: old 32 (8 starts x dark, light x 2 gains), description 32, same loop order (8 groups, one for each start, because choose is always the outermost loop of a group).
+3. EXACT (given the readings under BUGS): number and order of the tests; 10 s; gains -1 and 0; starts 0 to 315 by 45; still for the first 5 s; far 3; a bar 30 degrees wide that reaches 51 degrees up and down.
+   Assumed about Bars (magnocube stimuli.py): a flat upright rectangle straight ahead at dist, here .8 away, 2 * .8 * tan(15 deg) wide and 2 high. Its sides are at the same azimuth at every height, so a cylinder with dist .8 from -51.34 to 51.34 with the pattern bar is the same shape for the fly.
+4. APPROXIMATE:
+   - width of the bar: build.bar(width=30) on 720 columns draws 61 columns, 30.5 degrees from -15 to +15.5 (it counts a column by its left edge and takes both ends in). build.py: count a column by its middle.
+5. MISSING: nothing that the fly sees. The data folder: the name "bar exp" gives bar_exp, as DATA_FOLDER (line 19), in the data folder of the rig; the old one is counted from the folder that the program is started in. An experiment has a key "folder" now ("folder": "bar_exp" would be the old place); it is left out, so that the data go where the data of the rig go.
+6. BUGS (the description is what the script evidently means):
+   - lines 68-74: nothing moves the bar. The middles only update the tracker; hc.window.set_yaw and stim.set_ry are commented out, and oris (line 62) only goes into the data. As run the bar stood still at the front of the arena in all 32 tests, whatever the gain and the start. Description: the gain, the start and the swing are given to the bar. (As run can be described now, with a place in the arena: "bar.gain": -1, "bar.anchor": "arena" and "bar.start": 0 in all 32 tests, and no wave: a bar that stands still at the front of the arena.)
+   - lines 57-58: stim_dark and stim_light both have color=1. (white), and are stored as color 0 and 1. Description: dark 0, light 255.
+   - the background: line 4 of the docstring says .5; the script sets none (the window keeps what it had). Description: gray .5.
+   - line 28: ts = linspace(0, DURATION, num_frames / 2) spans 10 s in 5 s of frames, so the sine of "freq = .5 Hz" (line 27) is 1.0 Hz as computed. Description: 0.5 Hz. Change frequency to 1 for the array as computed.
+   - lines 30-31, 50, 62, 78: the swing is turned into radians and then added to starts in degrees (45 * arange(8)); the sum is multiplied by pi/180 again for the data. Description: starts 0 to 315 degrees, swing 30 degrees.
+
+NAMES
+   - The light bar of the old script (stim_light) is the stimulus "bright" here: "light" is a key of a test
+     (the reference light), so a stimulus cannot have that name.

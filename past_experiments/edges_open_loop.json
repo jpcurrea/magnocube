@@ -1,0 +1,71 @@
+{
+ "name": "edges OL",
+ "about": "Open loop responses to a single edge (a ramp of brightness all the way around, 1024 columns, blue, -36 to 36 degrees) at 8 places around the fly: still for 0.2 s, then swinging 30 degrees and back, 5 times a second. Sharp, or blurred by 200 columns.",
+ "duration": 1.2,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "edge_off",
+   "kind": "cylinder",
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "edge",
+    "polarity": "off",
+    "at": 0,
+    "length": 1024
+   }
+  },
+  {
+   "name": "edge_on",
+   "kind": "cylinder",
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "edge",
+    "polarity": "on",
+    "at": 0,
+    "length": 1024
+   }
+  }
+ ],
+ "choose": {
+  "edge": [
+   "edge_off",
+   "edge_on"
+  ]
+ },
+ "vary": {
+  "edge.start": [
+   90,
+   135,
+   180,
+   225,
+   270,
+   315,
+   360,
+   405
+  ],
+  "edge.blur": [
+   0,
+   70.3125
+  ]
+ },
+ "fixed": {
+  "edge.gain": 0,
+  "edge.wave": {
+   "kind": "sweep",
+   "amplitude": 30,
+   "frequency": 5,
+   "delay": 0.2
+  }
+ }
+}

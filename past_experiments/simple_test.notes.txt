@@ -1,0 +1,9 @@
+simple_test.json
+1. FILE: old_6/simple_test_exp.py (the only one). Its first line says "# grating_sf_tuning_exp.py".
+2. FRAME RATE: 120 assumed (line 11: hc.scheduler.freq * DURATION). TESTS: old 1, description 1.
+3. EXACT: 10000 white dots in the box (-20, 20), (-5, 5), (-5, 5), size 4; far 1.5; black background; 10 s; the cloud revolves twice in the 10 s whatever the fly does (line 37: pts.set_ry with the array of line 30; no tracker): gain -1 with a velocity of 72 deg/s; nothing stored ("record": false).
+4. APPROXIMATE:
+   - line 30: linspace(0, 720 degrees, num_frames) takes the end point in: 72.06 deg/s. Description: 72.
+5. MISSING: nothing that the fly sees. Line 36 calls hc.camera.import_config on every frame; build calls it at the start of the test. Line 24 puts the background back to what it was before the script was loaded. Description: "end_background": [0, 0, 0, 1], black, which is what a window of holocore has when it is made (windows.py, bg_color) unless the config of the viewports or something else set another colour before the script was loaded.
+6. BUGS:
+   - line 25: storing_stop at the end, and no storing_start.

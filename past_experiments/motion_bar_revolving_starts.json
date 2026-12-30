@@ -1,0 +1,71 @@
+{
+ "name": "revolving fbar different starts",
+ "about": "A bar that is a piece of the background of random stripes, in blue where the background is white, revolves at 180 degrees a second, to either side, from one of 12 azimuths. The background is in closed or open loop and stands still or revolves at 135 degrees a second.",
+ "duration": 10,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "bg",
+   "kind": "cylinder",
+   "dist": 2,
+   "bottom": -36,
+   "top": 36,
+   "pattern": {
+    "kind": "random_stripes",
+    "length": 128
+   }
+  },
+  {
+   "name": "bar",
+   "kind": "cylinder",
+   "order": 1,
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "window",
+    "of": "bg",
+    "width": 30,
+    "center": 90
+   }
+  }
+ ],
+ "vary": {
+  "bg.gain": [
+   -1,
+   0
+  ],
+  "bg.velocity": [
+   -135,
+   0,
+   135
+  ],
+  "bar.start": [
+   0,
+   30,
+   60,
+   90,
+   120,
+   150,
+   180,
+   210,
+   240,
+   270,
+   300,
+   330
+  ],
+  "bar.velocity": [
+   -180,
+   180
+  ]
+ },
+ "fixed": {
+  "bar.gain": 0
+ }
+}

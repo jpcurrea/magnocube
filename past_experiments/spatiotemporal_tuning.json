@@ -1,0 +1,360 @@
+{
+ "name": "spatiotemporal_tuning",
+ "about": "The optomotor response to sine gratings around the fly: 8 spatial frequencies (1 to 128 cycles around the fly) by 15 temporal frequencies (-25 to 25 Hz). Each grating starts at a random angle, stands still for 0.5 s and then revolves for 2 s.",
+ "duration": 2.5,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "grating_1",
+   "kind": "cylinder",
+   "bottom": -72,
+   "top": 72,
+   "color": "blue",
+   "pattern": {
+    "kind": "grating",
+    "period": 360.0,
+    "low": 0,
+    "high": 254,
+    "length": 512,
+    "profile": "sine"
+   }
+  },
+  {
+   "name": "grating_2",
+   "kind": "cylinder",
+   "bottom": -72,
+   "top": 72,
+   "color": "blue",
+   "pattern": {
+    "kind": "grating",
+    "period": 180.0,
+    "low": 0,
+    "high": 254,
+    "length": 512,
+    "profile": "sine"
+   }
+  },
+  {
+   "name": "grating_4",
+   "kind": "cylinder",
+   "bottom": -72,
+   "top": 72,
+   "color": "blue",
+   "pattern": {
+    "kind": "grating",
+    "period": 90.0,
+    "low": 0,
+    "high": 254,
+    "length": 512,
+    "profile": "sine"
+   }
+  },
+  {
+   "name": "grating_8",
+   "kind": "cylinder",
+   "bottom": -72,
+   "top": 72,
+   "color": "blue",
+   "pattern": {
+    "kind": "grating",
+    "period": 45.0,
+    "low": 0,
+    "high": 254,
+    "length": 512,
+    "profile": "sine"
+   }
+  },
+  {
+   "name": "grating_16",
+   "kind": "cylinder",
+   "bottom": -72,
+   "top": 72,
+   "color": "blue",
+   "pattern": {
+    "kind": "grating",
+    "period": 22.5,
+    "low": 0,
+    "high": 254,
+    "length": 512,
+    "profile": "sine"
+   }
+  },
+  {
+   "name": "grating_32",
+   "kind": "cylinder",
+   "bottom": -72,
+   "top": 72,
+   "color": "blue",
+   "pattern": {
+    "kind": "grating",
+    "period": 11.25,
+    "low": 0,
+    "high": 254,
+    "length": 512,
+    "profile": "sine"
+   }
+  },
+  {
+   "name": "grating_64",
+   "kind": "cylinder",
+   "bottom": -72,
+   "top": 72,
+   "color": "blue",
+   "pattern": {
+    "kind": "grating",
+    "period": 5.625,
+    "low": 0,
+    "high": 254,
+    "length": 512,
+    "profile": "sine"
+   }
+  },
+  {
+   "name": "grating_128",
+   "kind": "cylinder",
+   "bottom": -72,
+   "top": 72,
+   "color": "blue",
+   "pattern": {
+    "kind": "grating",
+    "period": 2.8125,
+    "low": 0,
+    "high": 254,
+    "length": 512,
+    "profile": "sine"
+   }
+  }
+ ],
+ "tests": [
+  {
+   "about": "1 cycles around the fly: velocity = 360 * tf / 1, for tf = -25, -16, -8, -4, -2, -1, -0.5, 0, 0.5, 1, 2, 4, 8, 16, 25 Hz",
+   "vary": {
+    "grating_1.velocity": [
+     -9000.0,
+     -5760.0,
+     -2880.0,
+     -1440.0,
+     -720.0,
+     -360.0,
+     -180.0,
+     0.0,
+     180.0,
+     360.0,
+     720.0,
+     1440.0,
+     2880.0,
+     5760.0,
+     9000.0
+    ]
+   },
+   "fixed": {
+    "grating_1.gain": -1,
+    "grating_1.delay": 0.5,
+    "grating_1.start": "random",
+    "grating_1.anchor": "arena"
+   }
+  },
+  {
+   "about": "2 cycles around the fly: velocity = 360 * tf / 2, for tf = -25, -16, -8, -4, -2, -1, -0.5, 0, 0.5, 1, 2, 4, 8, 16, 25 Hz",
+   "vary": {
+    "grating_2.velocity": [
+     -4500.0,
+     -2880.0,
+     -1440.0,
+     -720.0,
+     -360.0,
+     -180.0,
+     -90.0,
+     0.0,
+     90.0,
+     180.0,
+     360.0,
+     720.0,
+     1440.0,
+     2880.0,
+     4500.0
+    ]
+   },
+   "fixed": {
+    "grating_2.gain": -1,
+    "grating_2.delay": 0.5,
+    "grating_2.start": "random",
+    "grating_2.anchor": "arena"
+   }
+  },
+  {
+   "about": "4 cycles around the fly: velocity = 360 * tf / 4, for tf = -25, -16, -8, -4, -2, -1, -0.5, 0, 0.5, 1, 2, 4, 8, 16, 25 Hz",
+   "vary": {
+    "grating_4.velocity": [
+     -2250.0,
+     -1440.0,
+     -720.0,
+     -360.0,
+     -180.0,
+     -90.0,
+     -45.0,
+     0.0,
+     45.0,
+     90.0,
+     180.0,
+     360.0,
+     720.0,
+     1440.0,
+     2250.0
+    ]
+   },
+   "fixed": {
+    "grating_4.gain": -1,
+    "grating_4.delay": 0.5,
+    "grating_4.start": "random",
+    "grating_4.anchor": "arena"
+   }
+  },
+  {
+   "about": "8 cycles around the fly: velocity = 360 * tf / 8, for tf = -25, -16, -8, -4, -2, -1, -0.5, 0, 0.5, 1, 2, 4, 8, 16, 25 Hz",
+   "vary": {
+    "grating_8.velocity": [
+     -1125.0,
+     -720.0,
+     -360.0,
+     -180.0,
+     -90.0,
+     -45.0,
+     -22.5,
+     0.0,
+     22.5,
+     45.0,
+     90.0,
+     180.0,
+     360.0,
+     720.0,
+     1125.0
+    ]
+   },
+   "fixed": {
+    "grating_8.gain": -1,
+    "grating_8.delay": 0.5,
+    "grating_8.start": "random",
+    "grating_8.anchor": "arena"
+   }
+  },
+  {
+   "about": "16 cycles around the fly: velocity = 360 * tf / 16, for tf = -25, -16, -8, -4, -2, -1, -0.5, 0, 0.5, 1, 2, 4, 8, 16, 25 Hz",
+   "vary": {
+    "grating_16.velocity": [
+     -562.5,
+     -360.0,
+     -180.0,
+     -90.0,
+     -45.0,
+     -22.5,
+     -11.25,
+     0.0,
+     11.25,
+     22.5,
+     45.0,
+     90.0,
+     180.0,
+     360.0,
+     562.5
+    ]
+   },
+   "fixed": {
+    "grating_16.gain": -1,
+    "grating_16.delay": 0.5,
+    "grating_16.start": "random",
+    "grating_16.anchor": "arena"
+   }
+  },
+  {
+   "about": "32 cycles around the fly: velocity = 360 * tf / 32, for tf = -25, -16, -8, -4, -2, -1, -0.5, 0, 0.5, 1, 2, 4, 8, 16, 25 Hz",
+   "vary": {
+    "grating_32.velocity": [
+     -281.25,
+     -180.0,
+     -90.0,
+     -45.0,
+     -22.5,
+     -11.25,
+     -5.625,
+     0.0,
+     5.625,
+     11.25,
+     22.5,
+     45.0,
+     90.0,
+     180.0,
+     281.25
+    ]
+   },
+   "fixed": {
+    "grating_32.gain": -1,
+    "grating_32.delay": 0.5,
+    "grating_32.start": "random",
+    "grating_32.anchor": "arena"
+   }
+  },
+  {
+   "about": "64 cycles around the fly: velocity = 360 * tf / 64, for tf = -25, -16, -8, -4, -2, -1, -0.5, 0, 0.5, 1, 2, 4, 8, 16, 25 Hz",
+   "vary": {
+    "grating_64.velocity": [
+     -140.625,
+     -90.0,
+     -45.0,
+     -22.5,
+     -11.25,
+     -5.625,
+     -2.8125,
+     0.0,
+     2.8125,
+     5.625,
+     11.25,
+     22.5,
+     45.0,
+     90.0,
+     140.625
+    ]
+   },
+   "fixed": {
+    "grating_64.gain": -1,
+    "grating_64.delay": 0.5,
+    "grating_64.start": "random",
+    "grating_64.anchor": "arena"
+   }
+  },
+  {
+   "about": "128 cycles around the fly: velocity = 360 * tf / 128, for tf = -25, -16, -8, -4, -2, -1, -0.5, 0, 0.5, 1, 2, 4, 8, 16, 25 Hz",
+   "vary": {
+    "grating_128.velocity": [
+     -70.3125,
+     -45.0,
+     -22.5,
+     -11.25,
+     -5.625,
+     -2.8125,
+     -1.40625,
+     0.0,
+     1.40625,
+     2.8125,
+     5.625,
+     11.25,
+     22.5,
+     45.0,
+     70.3125
+    ]
+   },
+   "fixed": {
+    "grating_128.gain": -1,
+    "grating_128.delay": 0.5,
+    "grating_128.start": "random",
+    "grating_128.anchor": "arena"
+   }
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+spatiotemporal_tuning.json
+1. FILE: old_6/spatiotemporal_tuning_exp.py (the only one).
+2. FRAME RATE: 120 (lines 30-31, hc.scheduler.freq). TESTS: old 120 (8 spatial x 15 temporal frequencies), description 120, same order (8 groups, one for each spatial frequency).
+3. EXACT: the 8 x 15 tests; 2.5 s; still for 0.5 s; a cylinder of radius 1 from -72 to 72 degrees (-.4 pi to .4 pi) with 512 columns, in the blue only, from 0 to 254, with 1, 2, 4 ... 128 cycles around; gain -1 (the virtual object is made with it, line 43, and never changed); black background; far 3.
+   A sine (line 88: grating.sin_image_blue(sf, 1)): "profile": "sine" in each pattern (but see the first point of APPROXIMATE for the sine as it ran).
+   The phase (lines 76, 84): phase = uniform(0, 2 pi) is added to the angles of each test, drawn for each test when the script loads: "start": "random", which build also draws for each test when the script is loaded, from 0 to 360 degrees. The old start angle of the virtual object is set once, when it is made, and no test sets it again, so the random angle counts from one place of the arena and not from the heading of the fly at the start of each test: "anchor": "arena". (The old place is the heading at the moment the script loaded plus the phase, and here it is 0 plus the random start: an angle from anywhere around the arena either way.)
+4. APPROXIMATE:
+   - the sine as it ran. sin_image_blue (holocore/stimuli.py has it as 127 + 127 * sin(sf * linspace(0, 2 pi, 512))) takes the end point of linspace in, so the sf cycles are spread over 511 columns and not 512, and the last cycle does not close at the wrap: it is sf / 512 of a cycle short (a quarter of a cycle for sf 128). Description: sf whole cycles around the fly, which is what is meant. The values of the two differ by at most 2, 3, 6, 12, 25, 48, 90, 127 of 254 for sf = 1, 2, 4 ... 128, the most next to the wrap (the square wave that stood here before was up to 127 off at every sf).
+   - the velocities are written out, 15 numbers in each of 8 groups: 360 * tf / sf. build.py: a motion key tf for a cylinder with a grating (velocity = tf x period), stored as tf; with the next point the tests are then one group.
+   - 8 cylinders, one for each spatial frequency, where the old script repaints one in each test. build.py: let an argument of a pattern vary ("vary": {"grating.period": [...]}).
+   - lines 87, 103: far 3 in a test, 2 after it. Description: 3.
+5. MISSING: none.
+6. BUGS (the description is what the script evidently means):
+   - lines 78-83, 90: velocity = tf / sf, with the comment "in degrees/s", goes to add_motion, which takes radians. With sf in cycles around the fly, tf Hz takes 360 * tf / sf deg/s. As run it was tf / sf rad/s = 57.3 * tf / sf deg/s: every grating went at 1/(2 pi) = 0.159 of the temporal frequency that was stored with it (the "25 Hz" was 3.98 Hz). Description: 360 * tf / sf. For the velocities as run, multiply every one by 0.159155.
+   - docstring lines 11-12 say -30 to 30 Hz; line 29 has -25 to 25.

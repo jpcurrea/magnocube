@@ -1,0 +1,19 @@
+# Extra packages for run_magno.py, which tracks a fly on a magnetic
+# tether with a camera:  pip install -r requirements-magno.txt
+-r requirements.txt
+h5py~=3.16         # the data of each experiment are saved as an h5 file
+pillow~=12.3       # loading images into a Quad_image
+
+# The live video display of the fly. Without these two the heading is
+# still tracked and the experiments still run.
+pyqtgraph~=0.14.0
+# 5.15.12 crashed when the display opened under the Microsoft Store
+# Python 3.10 on Windows, and 5.15.10 works there
+PyQt5==5.15.10
+
+# Also needed, but not from here:
+#   ffmpeg on the path, to read and store videos
+# Only for the hardware of the rig:
+#   PySpin, which comes with FLIR's Spinnaker SDK, for the camera
+#   nidaqmx, for a National Instruments DAQ (pip install nidaqmx)
+#   cupy, to track the heading on the graphics card (optional)

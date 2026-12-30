@@ -1,0 +1,44 @@
+odor_test.json
+
+1. FILE
+   Describes cur_2\odor_test_exp.py. old_3\odor_test_exp.py is the same file. Its experiment is called
+   'test' (the name of its folder, line 47).
+
+2. FRAME RATE AND TESTS
+   No frame rate is needed: the one test has no end (np.inf, line 214).
+   Tests: 1 in the old script (the loop of line 182 only adds one for 'natural'), 1 in the description.
+   No rest.
+
+3. EXACT
+   - The odor: channel 1 of the multiplexer opens when the test starts and channel 0 when it ends
+     (lines 212-213): "odor": true with the device 'odor' (odor 1, air 0, its defaults).
+   - Nothing is stored ("record": false): h5_setup, the video and add_test_data are commented out
+     (lines 137-139, 143-145, 206-208).
+   - far 3, background [0, 0, 0, 1].
+   - The image stays put in the arena: its set_ry is commented out (line 199), so it is never turned.
+     That is what gain -1 looks like, and "natural.anchor": "arena" has it at the angle 0 of the arena
+     as in the old script, and not at the heading that the fly has when the test starts. (A random
+     start angle is made, line 185, and given to a virtual object that nothing reads.)
+   - The test has no end (np.inf, line 214): "duration": "endless". (The script defines DURATION = 25
+     and does not use it for this test.)
+
+4. APPROXIMATE
+   - The picture. The old script takes the first .jpg that os.listdir gives in experiments/natural_images
+     (line 75). Description: "fn": "experiments/natural_images/*.jpg" with "index": 0, the first .jpg
+     in the order of the names, which is the order of os.listdir on most Windows computers and not on
+     every computer. In the copy of magnocube at hand that is HDRSequence25_preview_tonemapped.jpg
+     (927 by 250); if the rig showed another, put its name in "fn". build looks for the folder next to
+     the experiment script and then in the folder that the program is started in, which is where the
+     old script looked. The old script widens the picture to the next power of 2 (1024 columns) with
+     scipy.signal.resample, and build with PIL ("length": "power of 2", which also stretches the
+     height).
+   - Before the test starts the old script has every valve closed (all_off, line 155); build opens the
+     air.
+
+5. MISSING
+   - The bar, the grating and the uniform cylinder of lines 94-130 are made and never shown: left out.
+
+6. BUGS (for the owner)
+   - signal.resample overshoots: the widened image goes from -11 to 251, and astype('uint8') (line 89)
+     wraps what is below 0 around to nearly white.
+   - The docstring is that of the revolving bar experiment.

@@ -1,0 +1,10 @@
+coordinate_test.json
+1. FILE: old_4/coordinate_test_exp.py. old_6: the same text.
+2. FRAME RATE: 60 assumed, from line 32: NUM_FRAMES = 5 * 60 (lines 30-31, with hc.scheduler.freq, are commented out), so 5 s. At 120 frames a second the same 300 frames are 2.5 s. TESTS: old 5, description 5, same order.
+3. EXACT: a cylinder of radius 2 from -36 to 36 degrees with 128 columns, of which only column 0 is drawn (line 58: all of RGBA 255, the rest has alpha 0): one white line 2.8 degrees wide on black; far 3.
+4. APPROXIMATE: none.
+5. MISSING: FOLDER (line 27) is a whole path on drive H: of the old computer. An experiment has a key "folder" now, but that path is not there on another computer (the script would stop when it makes the folder), so it is left out: the data go to the data folder of the rig, under the name of the experiment.
+6. BUGS (the description is what the script evidently means):
+   - line 90: the gain of each test is given to the virtual object 'fly_heading', but the cylinder follows 'bg' (line 97), which was made with gain -1 (line 37) and is never changed. As run the line stood at the same place in the arena in all 5 tests. Description: bg with the gains -2, -1, 0, 1, 2. (As run can nearly be described now: "bg.gain": -1 with "bg.anchor": "experiment" in all 5 tests. The old start angle of 'bg' is the heading when the script was loaded, line 38, and "experiment" is the heading when the experiment starts: one place in the arena for all tests either way.)
+   - lines 102-105: the gain is not stored with the test.
+   - line 73: bg_vals stores an m-sequence that is not shown (lines 53-54 are commented out).

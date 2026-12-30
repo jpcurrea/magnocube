@@ -1,0 +1,192 @@
+{
+ "name": "bar exp",
+ "about": "A dark or a light bar, 30 degrees wide, on gray. It starts at one of 8 azimuths, in closed or open loop, stands still for 5 s and then swings 30 degrees to either side for 5 s.",
+ "duration": 10,
+ "far": 3,
+ "background": [
+  0.5,
+  0.5,
+  0.5,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "dark",
+   "kind": "cylinder",
+   "dist": 0.8,
+   "bottom": -51.34,
+   "top": 51.34,
+   "pattern": {
+    "kind": "bar",
+    "width": 30,
+    "value": 0
+   }
+  },
+  {
+   "name": "bright",
+   "kind": "cylinder",
+   "dist": 0.8,
+   "bottom": -51.34,
+   "top": 51.34,
+   "pattern": {
+    "kind": "bar",
+    "width": 30,
+    "value": 255
+   }
+  }
+ ],
+ "fixed": {
+  "bar.wave": {
+   "kind": "sine",
+   "amplitude": 30,
+   "frequency": 0.5,
+   "delay": 5
+  }
+ },
+ "tests": [
+  {
+   "about": "the bar starts at 0 degrees",
+   "choose": {
+    "bar": [
+     "dark",
+     "bright"
+    ]
+   },
+   "vary": {
+    "bar.gain": [
+     -1,
+     0
+    ]
+   },
+   "fixed": {
+    "bar.start": 0
+   }
+  },
+  {
+   "about": "the bar starts at 45 degrees",
+   "choose": {
+    "bar": [
+     "dark",
+     "bright"
+    ]
+   },
+   "vary": {
+    "bar.gain": [
+     -1,
+     0
+    ]
+   },
+   "fixed": {
+    "bar.start": 45
+   }
+  },
+  {
+   "about": "the bar starts at 90 degrees",
+   "choose": {
+    "bar": [
+     "dark",
+     "bright"
+    ]
+   },
+   "vary": {
+    "bar.gain": [
+     -1,
+     0
+    ]
+   },
+   "fixed": {
+    "bar.start": 90
+   }
+  },
+  {
+   "about": "the bar starts at 135 degrees",
+   "choose": {
+    "bar": [
+     "dark",
+     "bright"
+    ]
+   },
+   "vary": {
+    "bar.gain": [
+     -1,
+     0
+    ]
+   },
+   "fixed": {
+    "bar.start": 135
+   }
+  },
+  {
+   "about": "the bar starts at 180 degrees",
+   "choose": {
+    "bar": [
+     "dark",
+     "bright"
+    ]
+   },
+   "vary": {
+    "bar.gain": [
+     -1,
+     0
+    ]
+   },
+   "fixed": {
+    "bar.start": 180
+   }
+  },
+  {
+   "about": "the bar starts at 225 degrees",
+   "choose": {
+    "bar": [
+     "dark",
+     "bright"
+    ]
+   },
+   "vary": {
+    "bar.gain": [
+     -1,
+     0
+    ]
+   },
+   "fixed": {
+    "bar.start": 225
+   }
+  },
+  {
+   "about": "the bar starts at 270 degrees",
+   "choose": {
+    "bar": [
+     "dark",
+     "bright"
+    ]
+   },
+   "vary": {
+    "bar.gain": [
+     -1,
+     0
+    ]
+   },
+   "fixed": {
+    "bar.start": 270
+   }
+  },
+  {
+   "about": "the bar starts at 315 degrees",
+   "choose": {
+    "bar": [
+     "dark",
+     "bright"
+    ]
+   },
+   "vary": {
+    "bar.gain": [
+     -1,
+     0
+    ]
+   },
+   "fixed": {
+    "bar.start": 315
+   }
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+motion_vs_luma_bar_wagging_old5  <-  old_5/motion_vs_luma_bar_wagging_exp.py
+
+1. FILE: old_5/motion_vs_luma_bar_wagging_exp.py, the older design. The newest (cur_2, the same as old_3 and the
+   two "copy" files) is motion_vs_luma_bar_wagging.json. The old experiment has the same name in both; this
+   description has " old5" added. (old_5 also has "motion vs luma bar wagging.code-workspace", which is a
+   settings file of an editor, not an experiment.)
+2. FRAME RATE: hc.scheduler.freq, 120 assumed. TESTS: old 12, description 12 (2 backgrounds x 3 bars x 2 sides),
+   same order (lines 175-204).
+3. EXACT: the five cylinders, all from -36 to 36 degrees (-.2 pi to .2 pi): random stripes (512, radius 2), gray
+   128 (radius 2), the motion bar (a 30 degree window onto the sequence of the stripes, columns 106 to 149), a
+   light bar (255) and a dark bar (0) in the same 44 columns with nothing around them, 128 divisions (lines
+   54-68, 108-122); bar gain 0 (line 155); the bar at -90 degrees, then a sweep of -180 (right) or 180 (left);
+   10 s; far 3; no rest.
+   The background: the old script never turns it (line 191 turns the bar only; no bg.set_ry), so it sits at the
+   angle 0 of the arena in every test: ground.gain -1, which keeps it still in the arena, with "ground.anchor":
+   "arena", which starts it from 0 and not from the heading of the fly. For the gray it is the same thing.
+   The light and the dark bar are written as width 30.9375 and center 89.6484375: that is how build.bar is made
+   to fill exactly the old columns 106 to 149 of 512 (44 columns centred between column 127 and 128). With
+   width 30 and center 90 it fills 43 columns (107 to 149), because it takes the columns whose angle is within
+   width / 2 of the center, where the old script (and Pattern.window) count columns.
+4. APPROXIMATE:
+   - the wag is "frequency": 2, "delay": 1 (meant); what ran is "frequency": 2.0016680567139282, "delay":
+     0.9916666666666667 (see BUGS of motion_vs_luma_bar_wagging: the same linspace, here lines 139-141).
+   - "order": 1 for the bars is not in the old script (see the notes of revolving_fbar).
+5. MISSING: nothing.
+6. BUGS: the linspace of line 139 (times 10 / 1199 s apart), as above.

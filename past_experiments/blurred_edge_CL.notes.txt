@@ -1,0 +1,13 @@
+blurred_edge_CL  <-  cur_2/blurred_edge_CL_exp.py
+
+1. FILE: cur_2/blurred_edge_CL_exp.py (newest).
+   old_3/blurred_edge_CL_exp.pyx: another design, so it has its own description, blurred_edge_CL_old3.json: the
+   edge also revolves at -135 and 135 deg/s on top of the closed loop (24 tests in place of 12).
+2. FRAME RATE: hc.scheduler.freq, 120 assumed; the length is in seconds. TESTS: old 12, description 12
+   (2 edges x 6 blurs), same order (lines 117-142).
+3. EXACT: the two cylinders (edge_on, edge_off: 256 columns, the jump at column 128 = azimuth 180, build.edge gives the same 256 values as lines 68-89; grays; dist 2; all the height of the walls; 64 divisions); gain -1 (closed loop), set at the start of every test with the
+   heading of that moment (line 124), as build does; no motion of its own; the blurs: the old standard deviations 0, 1, 2, 4, 8, 16 columns of 256 are 0, 1.40625, 2.8125, 5.625, 11.25, 22.5 degrees (columns * 360 / 256), which build turns back into exactly those columns; 10 s; far 3; no rest.
+   Bookkeeping that every description changes and that is not counted below: build stores its own keys for a test (<stimulus>_gain, _velocity, _blur, _orientation ...) and not the old ones; each cylinder has a virtual object of its own name; build always draws the stimulus around the fly in the video display (camera.get_background).
+4. APPROXIMATE: nothing.
+5. MISSING: nothing.
+6. BUGS: none seen. (The stored 'velo' is 0 in every test.)

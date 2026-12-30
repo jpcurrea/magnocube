@@ -1,0 +1,651 @@
+// The page that draws the stimulus (see holocore/web.py).
+//
+// It only draws. The computer with the camera makes the patterns and the
+// dots, decides what every test shows, reads the triggers, and sends the
+// heading of the fly as soon as it is measured. Each time the screen is
+// redrawn, this page turns every stimulus with the newest heading that it
+// has, and notes when it drew what, for the data file.
+//
+// The angle of a stimulus, in radians, as the virtual objects of
+// holocore.camera have it:
+//     gain * (heading - start) + start + offset + velocity * time
+// where gain is the motion gain plus one: 0 for a stimulus that stays where
+// it is while the fly turns, 1 for one that turns with the fly. A test can
+// add more to it: angles for each frame (a wave), and for a spot or a patch
+// the azimuth and the elevation of its place for each frame.
+//
+// What a test gives for each frame is a list with one value for each frame
+// at the rate that the description is written for (test.freq). A list that
+// goes "by the frame" (the steps of a wave, a jitter, a path, the light and
+// the background) is shown one value for each frame that this page draws:
+// the frame count of the test picks the value. A list that goes "by the
+// time" (a smooth wave, a contrast) is read at the time of the frame.
+//
+// A screen has one view or several. A view is a part of the page with a
+// matrix of its own: the two halves of a folded phone are two views, each
+// looking 45 degrees to its side. Every view draws the same stimuli, turned
+// the same, in the same frame.
+'use strict';
+(function () {
+  const query = new URLSearchParams(location.search);
+  const canvas = document.getElementById('view');
+  const statusBox = document.getElementById('status');
+  const fullButton = document.getElementById('full');
+  // ?desync at the end of the address asks for the short way to the screen,
+  // where a browser has one. The page then draws straight onto what the
+  // screen is showing, which can save a frame of delay, but a frame that is
+  // half drawn can be seen: on a phone held upright it showed as static. So
+  // it is only on when asked for
+  const desync = query.has('desync');
+  // the words and the button are never shown while an experiment runs: the
+  // fly would see them. ?debug keeps the words on then, for looking into a
+  // problem without a fly
+  const debug = query.has('debug');
+  const gl = canvas.getContext('webgl', {
+    antialias: false, alpha: false, depth: true, preserveDrawingBuffer: false,
+    desynchronized: desync, powerPreference: 'high-performance'});
+
+  const state = {
+    socket: null, connected: false, id: -1, screen: '', views: [],
+    display: {heading: 'smooth', predict: 0, predict_limit: 20, texture_filter: 'linear', report_every: 12},
+    patch: {corner: 'bottom_left', size: 0.12, frames: 2},
+    codes: {sample: 1, frames: 2},
+    offset: 0, roundTrip: NaN, pings: [], synced: false,     // the clock of the computer less this one (s)
+    sample: null, samples: 0,                                // the newest heading
+    scene: null, test: null,
+    flashLeft: 0, flashes: 0,
+    rows: [], frames: 0, lastStamp: NaN, steps: [], refresh: NaN,
+    showStatus: !query.has('quiet'), fullGone: false, problems: 0, last: null, snap: false, snapshot: null,
+  };
+  window.holo = state;      // for looking at it from outside
+
+  function problem(text) {
+    state.problems += 1;
+    statusBox.classList.remove('hidden');
+    statusBox.textContent = String(text);
+    if (state.connected) state.socket.send(JSON.stringify({type: 'error', text: String(text)}));
+  }
+  window.addEventListener('error', function (event) { problem(event.message + ' (' + event.lineno + ')'); });
+  if (!gl) { problem('this browser has no WebGL'); return; }
+
+  // ---------------------------------------------------------------- drawing
+  function program(vertexText, fragmentText, names) {
+    const made = gl.createProgram();
+    for (const [kind, text] of [[gl.VERTEX_SHADER, vertexText], [gl.FRAGMENT_SHADER, fragmentText]]) {
+      const shader = gl.createShader(kind);
+      gl.shaderSource(shader, text);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(made, shader);
+    }
+    gl.linkProgram(made);
+    if (!gl.getProgramParameter(made, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(made));
+    const out = {id: made};
+    for (const name of names) {
+      out[name] = name.startsWith('a_') ? gl.getAttribLocation(made, name) : gl.getUniformLocation(made, name);
+    }
+    return out;
+  }
+  // the columns of a pattern can be narrower than the steps of a medium float
+  const high = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision > 0;
+  const precision = 'precision ' + (high ? 'highp' : 'mediump') + ' float;\n';
+  const textured = program(
+    'attribute vec3 a_pos; attribute vec2 a_uv; uniform mat4 u_view; uniform mat4 u_model; varying vec2 v_uv;\n' +
+    'void main() { gl_Position = u_view * u_model * vec4(a_pos, 1.0); v_uv = a_uv; }',
+    // texels that are fully clear are not drawn, so what is behind them shows.
+    // A contrast below 1 brings every value towards the middle, and how solid
+    // the picture is with it, as set_contrast of a Quad_image does
+    precision + 'varying vec2 v_uv; uniform sampler2D u_tex; uniform float u_contrast;\n' +
+    'void main() { vec4 c = texture2D(u_tex, v_uv); if (c.a < 0.004) discard;\n' +
+    '  gl_FragColor = vec4(0.5 * (1.0 - u_contrast)) + u_contrast * c; }',
+    ['a_pos', 'a_uv', 'u_view', 'u_model', 'u_tex', 'u_contrast']);
+  // dots, and the disk of a spot: one colour
+  const dots = program(
+    'attribute vec3 a_pos; uniform mat4 u_view; uniform mat4 u_model; uniform float u_size;\n' +
+    'void main() { gl_Position = u_view * u_model * vec4(a_pos, 1.0); gl_PointSize = u_size; }',
+    precision + 'uniform vec3 u_color; void main() { gl_FragColor = vec4(u_color, 1.0); }',
+    ['a_pos', 'u_view', 'u_model', 'u_size', 'u_color']);
+  // a grating that drifts on a flat square, as holocore.stimuli.Grating
+  // paints it: the square covers 90 degrees, u_sf is in cycles a radian,
+  // u_o is the way it drifts, u_sd the width of its gaussian window
+  // (radians, 0 for none) and u_phase where it is now
+  const grating = program(
+    'attribute vec3 a_pos; attribute vec2 a_uv; uniform mat4 u_view; uniform mat4 u_model; varying vec2 v_uv;\n' +
+    'void main() { gl_Position = u_view * u_model * vec4(a_pos, 1.0); v_uv = a_uv; }',
+    precision + 'varying vec2 v_uv; uniform float u_sf; uniform float u_phase; uniform float u_c; uniform float u_o;\n' +
+    'uniform float u_sd;\n' +
+    'void main() { vec2 p = (v_uv - 0.5) * 1.5707963;\n' +
+    '  float lum = 0.498 * (1.0 + u_c * sin(6.2831853 * u_sf * (p.x * cos(u_o) + p.y * sin(u_o)) + u_phase));\n' +
+    '  float a = u_sd > 0.0 ? exp(-dot(p, p) / (2.0 * u_sd * u_sd)) : 1.0;\n' +
+    '  if (a < 0.004) discard; gl_FragColor = vec4(vec3(lum), a); }',
+    ['a_pos', 'a_uv', 'u_view', 'u_model', 'u_sf', 'u_phase', 'u_c', 'u_o', 'u_sd']);
+  const flat = program(
+    'attribute vec2 a_pos; void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }',
+    precision + 'uniform vec4 u_color; void main() { gl_FragColor = u_color; }',
+    ['a_pos', 'u_color']);
+  const patchBuffer = gl.createBuffer();
+
+  function resize() {
+    const ratio = window.devicePixelRatio || 1;
+    const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  }
+
+  function bytes(text) {
+    const raw = atob(text), out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  function buildScene(msg) {
+    // free what the scene before this one used
+    if (state.scene) {
+      for (const stim of state.scene.stimuli) {
+        gl.deleteBuffer(stim.verts);
+        if (stim.coords) gl.deleteBuffer(stim.coords);
+        if (stim.inds) gl.deleteBuffer(stim.inds);
+        for (const texture of stim.textures || []) gl.deleteTexture(texture);
+      }
+    }
+    const scene = {run: msg.run, name: msg.name, background: msg.background, columns: msg.columns, stimuli: [],
+                   tracked: msg.tracked !== false,
+                   views: msg.views.map(function (view) {
+                     return {name: view.name, rect: view.rect, matrix: new Float32Array(view.matrix)};
+                   })};
+    for (const item of msg.stimuli) {
+      const stim = {name: item.name, kind: item.kind, order: item.order, size: item.size || 1,
+                    color: item.color || [1, 1, 1], grating: item.grating || null};
+      stim.verts = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, stim.verts);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(item.verts), gl.STATIC_DRAW);
+      stim.count = item.verts.length / 3;
+      if (item.kind === 'cylinder') {
+        stim.coords = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, stim.coords);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(item.coords), gl.STATIC_DRAW);
+        stim.inds = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, stim.inds);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(item.inds), gl.STATIC_DRAW);
+        stim.count = item.inds.length;
+        // the pictures: the pattern as it was made, then one for each blur that
+        // a test asks for. The first row of a picture is the bottom of the cylinder
+        stim.textures = [];
+        for (const image of item.images) {
+          const texture = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, item.cols, item.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes(image));
+          const filter = state.display.texture_filter === 'nearest' ? gl.NEAREST : gl.LINEAR;
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          stim.textures.push(texture);
+        }
+      } else if (item.kind === 'patch') {
+        stim.coords = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, stim.coords);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(item.coords), gl.STATIC_DRAW);
+      }
+      scene.stimuli.push(stim);
+    }
+    // those with a higher order are drawn later, in front
+    scene.drawn = scene.stimuli.slice().sort(function (a, b) { return a.order - b.order; });
+    state.scene = scene;
+    state.test = null;
+    state.rows = [];
+  }
+
+  // a move and then a turn about the fly (the vertical axis), column by
+  // column: a point q of a stimulus is seen at R(angle) (q + pos), as
+  // holocore.build draws what it moves (see VirtualObject.update_position)
+  function modelMatrix(angle, pos) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0,
+                             c * pos[0] + s * pos[2], pos[1], -s * pos[0] + c * pos[2], 1]);
+  }
+
+  // turns about the three axes, and the product of two matrixes (column by
+  // column, as WebGL takes them)
+  function turnX(angle) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]);
+  }
+  function turnY(angle) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]);
+  }
+  function turnZ(angle) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  }
+  function times(a, b) {
+    const out = new Float32Array(16);
+    for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) {
+      let sum = 0;
+      for (let k = 0; k < 4; k++) sum += a[k * 4 + row] * b[col * 4 + k];
+      out[col * 4 + row] = sum;
+    }
+    return out;
+  }
+
+  // where a stimulus is drawn. A spot or a patch is made straight ahead: it is
+  // raised to its elevation and then turned about the fly. Points that the fly
+  // pitches and rolls past: the world, moved and turned as above, is turned
+  // again about the axes of a fly that faces `yaw` (tilt: the pitch and the
+  // roll of the world), as set_state of a Movable in holocore.stimuli has it
+  function placeMatrix(what) {
+    if (what.rise !== null) return times(turnY(what.angle), turnX(what.rise));
+    const model = modelMatrix(what.angle, what.pos);
+    if (!what.tilt) return model;
+    return times(turnY(what.yaw), times(turnX(what.tilt[0]), times(turnZ(what.tilt[1]),
+                 times(turnY(-what.yaw), model))));
+  }
+
+  // the value of this frame from a list of one for each frame (see the top)
+  function pick(list, byFrame, test, time) {
+    if (list.length === 1) return list[0];
+    const k = byFrame ? test.count : Math.max(Math.round(time * test.freq), 0);
+    // a test that lasts one round of it stops at its end: the rest wrap
+    return list[test.once ? Math.min(k, list.length - 1) : k % list.length];
+  }
+
+  // the part of the canvas, in whole pixels, of a rectangle given in parts of
+  // the page: left, bottom, width, height. Two that touch share an edge
+  function pixels(rect) {
+    const x0 = Math.round(rect[0] * canvas.width), y0 = Math.round(rect[1] * canvas.height);
+    const x1 = Math.round((rect[0] + rect[2]) * canvas.width), y1 = Math.round((rect[1] + rect[3]) * canvas.height);
+    return [x0, y0, Math.max(x1 - x0, 0), Math.max(y1 - y0, 0)];
+  }
+
+  // lit: how light, from 0 to 1 (true for 1)
+  function drawPatch(lit) {
+    const corner = state.patch.corner;
+    if (corner === 'off') return;
+    let high = 2 * state.patch.size, wide = high * canvas.height / canvas.width;
+    let x0 = corner.endsWith('left') ? -1 : 1 - wide, y0 = corner.startsWith('bottom') ? -1 : 1 - high;
+    if (state.patch.rect) {
+      // where the reference light of the layout is
+      const rect = state.patch.rect;
+      x0 = 2 * rect[0] - 1; y0 = 2 * rect[1] - 1; wide = 2 * rect[2]; high = 2 * rect[3];
+    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(flat.id);
+    gl.bindBuffer(gl.ARRAY_BUFFER, patchBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0, y0, x0 + wide, y0, x0, y0 + high, x0 + wide, y0 + high]),
+                  gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(flat.a_pos);
+    gl.vertexAttribPointer(flat.a_pos, 2, gl.FLOAT, false, 0, 0);
+    const value = lit === true ? 1 : Number(lit) || 0;
+    gl.uniform4f(flat.u_color, value, value, value, 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function frame(stamp) {
+    requestAnimationFrame(frame);
+    resize();
+    // how often this screen is really redrawn
+    if (isFinite(state.lastStamp)) {
+      state.steps.push(stamp - state.lastStamp);
+      if (state.steps.length > 240) state.steps.shift();
+      if (state.frames % 30 === 0 && state.steps.length > 20) {
+        const sorted = state.steps.slice().sort(function (a, b) { return a - b; });
+        state.refresh = 1000 / sorted[sorted.length >> 1];
+      }
+    }
+    const passed = isFinite(state.lastStamp) ? (stamp - state.lastStamp) / 1000 : 0;
+    state.lastStamp = stamp;
+    state.frames += 1;
+    const scene = state.scene, test = state.test;
+    const now = stamp / 1000 + state.offset;       // the time of this frame on the clock of the computer
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    if (!scene) {
+      // nothing runs: gray, as the window of the rig is between experiments,
+      // with the patch, so that a photodiode can be put on it and tried
+      gl.disable(gl.SCISSOR_TEST);
+      gl.clearColor(0.5, 0.5, 0.5, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      const shines = state.flashLeft > 0;
+      if (shines) state.flashLeft -= 1;
+      drawPatch(shines);
+      if (state.frames % 30 === 0) showStatus();
+      return;
+    }
+    // the newest heading, a little ahead if a prediction is asked for
+    let heading = NaN, number = -1;
+    const sample = state.sample;
+    if (sample) {
+      number = sample.number;
+      heading = state.display.heading === 'raw' ? sample.raw : sample.smooth;
+      if (state.display.predict > 0 && isFinite(sample.velocity)) {
+        const limit = state.display.predict_limit * Math.PI / 180;
+        heading += Math.max(-limit, Math.min(limit, sample.velocity * state.display.predict));
+      }
+    }
+    // an experiment without the camera: the fly faces straight ahead
+    if (!scene.tracked) heading = 0;
+    const time = test ? Math.max(now - test.time, 0) : 0;
+    // the background: that of the experiment, or what the test says
+    let bg = scene.background, ground = NaN;
+    if (test && test.ground) {
+      if (test.ground.color) {
+        bg = test.ground.color;
+      } else {
+        const k = test.count;
+        // a flicker of the whole field. A test of one round of it ends dark
+        ground = (test.once && k >= test.ground.levels.length) ? 0 : pick(test.ground.levels, true, test, time);
+        bg = [ground, ground, ground];
+      }
+    }
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(bg[0], bg[1], bg[2], 1);
+    gl.clearDepth(1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const row = [stamp, now, number, heading, test ? test.row : -1, 0, test ? test.count : -1, ground];
+    const drawn = {};
+    if (test) {
+      for (const stim of scene.stimuli) {
+        const item = test.items[stim.name];
+        if (!item) continue;
+        const used = isFinite(heading) ? heading : item.start;
+        const byFrame = item.by === 'frame';
+        let angle = item.gain * (used - item.start) + item.start + item.offset +
+                    item.velocity * Math.max(time - (item.delay || 0), 0);
+        if (item.angles) angle += pick(item.angles, byFrame, test, time);
+        let rise = null;
+        if (item.place) {
+          // azimuths count to the right, and a stimulus is turned to the left
+          angle -= pick(item.place.az, byFrame, test, time);
+          rise = pick(item.place.el, byFrame, test, time);
+        }
+        if (item.step) {
+          // the fly travels: the world slides by the step of this frame along
+          // the axes of the fly (to its right, up, to its back), turned to
+          // where it faces now, or faced at the start (see update_position of
+          // a VirtualObject in holocore.camera)
+          const way = (item.relative ? used : item.start) - angle, c = Math.cos(way), s = Math.sin(way);
+          item.pos[0] += (item.step[0] * c + item.step[2] * s) * passed;
+          item.pos[1] += item.step[1] * passed;
+          item.pos[2] += (-item.step[0] * s + item.step[2] * c) * passed;
+        }
+        const contrast = item.contrasts ? pick(item.contrasts, false, test, time) :
+                         (item.contrast === undefined ? 1 : item.contrast);
+        drawn[stim.name] = {angle: angle, shown: item.shown, pos: item.pos, rise: rise, yaw: used,
+                            tilt: item.tilt ? [item.tilt[0] * time, item.tilt[1] * time] : null,
+                            picture: item.picture || 0, contrast: contrast};
+      }
+      // every view draws the same stimuli, in its own part of the page
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.SCISSOR_TEST);
+      for (const view of scene.views) for (const stim of scene.drawn) {
+        const what = drawn[stim.name];
+        if (!what || !what.shown) continue;
+        const part = pixels(view.rect);
+        gl.viewport(part[0], part[1], part[2], part[3]);
+        // a dot at the edge of a view does not reach into the next one
+        gl.scissor(part[0], part[1], part[2], part[3]);
+        const model = placeMatrix(what);
+        if (stim.kind === 'cylinder') {
+          gl.useProgram(textured.id);
+          gl.uniformMatrix4fv(textured.u_view, false, view.matrix);
+          gl.uniformMatrix4fv(textured.u_model, false, model);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, stim.textures[what.picture] || stim.textures[0]);
+          gl.uniform1i(textured.u_tex, 0);
+          gl.uniform1f(textured.u_contrast, what.contrast);
+          gl.bindBuffer(gl.ARRAY_BUFFER, stim.verts);
+          gl.enableVertexAttribArray(textured.a_pos);
+          gl.vertexAttribPointer(textured.a_pos, 3, gl.FLOAT, false, 0, 0);
+          gl.bindBuffer(gl.ARRAY_BUFFER, stim.coords);
+          gl.enableVertexAttribArray(textured.a_uv);
+          gl.vertexAttribPointer(textured.a_uv, 2, gl.FLOAT, false, 0, 0);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, stim.inds);
+          gl.drawElements(gl.TRIANGLES, stim.count, gl.UNSIGNED_SHORT, 0);
+        } else if (stim.kind === 'patch') {
+          const g = stim.grating, turns = g.tf * time;
+          gl.useProgram(grating.id);
+          gl.uniformMatrix4fv(grating.u_view, false, view.matrix);
+          gl.uniformMatrix4fv(grating.u_model, false, model);
+          gl.uniform1f(grating.u_sf, g.sf);
+          // only the part of a round, so that the number stays small
+          gl.uniform1f(grating.u_phase, -2 * Math.PI * (turns - Math.floor(turns)));
+          gl.uniform1f(grating.u_c, g.contrast);
+          gl.uniform1f(grating.u_o, g.orientation);
+          gl.uniform1f(grating.u_sd, g.window);
+          gl.bindBuffer(gl.ARRAY_BUFFER, stim.verts);
+          gl.enableVertexAttribArray(grating.a_pos);
+          gl.vertexAttribPointer(grating.a_pos, 3, gl.FLOAT, false, 0, 0);
+          gl.bindBuffer(gl.ARRAY_BUFFER, stim.coords);
+          gl.enableVertexAttribArray(grating.a_uv);
+          gl.vertexAttribPointer(grating.a_uv, 2, gl.FLOAT, false, 0, 0);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        } else {
+          // dots, or the disk of a spot (a fan about its middle)
+          gl.useProgram(dots.id);
+          gl.uniformMatrix4fv(dots.u_view, false, view.matrix);
+          gl.uniformMatrix4fv(dots.u_model, false, model);
+          gl.uniform1f(dots.u_size, stim.size * (window.devicePixelRatio || 1));
+          gl.uniform3f(dots.u_color, stim.color[0], stim.color[1], stim.color[2]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, stim.verts);
+          gl.enableVertexAttribArray(dots.a_pos);
+          gl.vertexAttribPointer(dots.a_pos, 3, gl.FLOAT, false, 0, 0);
+          gl.drawArrays(stim.kind === 'spot' ? gl.TRIANGLE_FAN : gl.POINTS, 0, stim.count);
+        }
+      }
+    }
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    // the patch for the photodiode. In an experiment with a light of its own
+    // it shows what the light of the test says: a level, or one for each frame
+    // (after one round of a test that lasts just that, dark). Otherwise it is
+    // light for a few frames at the start of a test and at every change
+    let lit = state.flashLeft > 0 ? 1 : 0;
+    if (state.flashLeft > 0) state.flashLeft -= 1;
+    if (test && test.light) {
+      const light = test.light;
+      if (light.levels) {
+        lit = (test.once && test.count >= light.levels.length) ? 0 : pick(light.levels, true, test, time);
+      } else {
+        lit = light.level;
+      }
+    }
+    drawPatch(lit);
+    row[5] = lit;
+    // what this frame was, for the data file
+    for (const stim of scene.stimuli) {
+      const what = drawn[stim.name];
+      row.push(what ? what.angle : NaN, what && what.shown ? 1 : 0);
+      if (stim.kind === 'points') {
+        const pos = what ? what.pos : [NaN, NaN, NaN];
+        row.push(pos[0], pos[1], pos[2]);
+        // how far the world is pitched and rolled about the fly
+        const tilt = what && what.tilt ? what.tilt : [0, 0];
+        row.push(tilt[0], tilt[1]);
+      } else if (stim.kind === 'spot' || stim.kind === 'patch') {
+        row.push(what ? what.rise : NaN);
+      } else {
+        row.push(what ? what.contrast : NaN);
+      }
+    }
+    if (test) {
+      test.count += 1;
+      // a test that lasts as long as a list of frames: tell the server when the
+      // whole list is drawn, and one frame after it (see Hub.run)
+      if (test.once && !test.told && test.count > test.frames) {
+        test.told = true;
+        if (state.connected) state.socket.send(JSON.stringify({type: 'done', run: state.scene.run, row: test.row}));
+      }
+    }
+    state.rows.push(row);
+    state.last = row;
+    // for checking from outside: holo.snap = true keeps the picture of the
+    // next frame with its numbers (holo.snap = 'flash': of the next one
+    // with the patch lit)
+    if (state.snap === true || (state.snap === 'flash' && lit > 0)) {
+      state.snap = false;
+      state.snapshot = {row: row, columns: scene.columns, width: canvas.width, height: canvas.height,
+                        views: scene.views.map(function (view) { return {name: view.name, part: pixels(view.rect)}; }),
+                        image: canvas.toDataURL('image/png')};
+    }
+    if (state.rows.length >= state.display.report_every) report();
+    if (state.frames % 30 === 0) showStatus();
+  }
+
+  function report() {
+    const rows = state.rows, scene = state.scene;
+    state.rows = [];
+    if (!rows.length || !scene || !state.connected) return;
+    const cols = rows[0].length, out = new Float64Array(3 + rows.length * cols);
+    out[0] = state.codes.frames;
+    out[1] = scene.run;
+    out[2] = cols;
+    for (let i = 0; i < rows.length; i++) out.set(rows[i], 3 + i * cols);
+    state.socket.send(out.buffer);
+  }
+
+  function showStatus() {
+    const running = !!state.scene && !debug;
+    // the button comes back when nothing runs and the page is not in full screen
+    fullButton.classList.toggle('hidden', running || state.fullGone || !!document.fullscreenElement);
+    if (state.problems) return;
+    if (!state.showStatus || running) { statusBox.classList.add('hidden'); return; }
+    statusBox.classList.remove('hidden');
+    const sample = state.sample, age = sample ? (performance.now() / 1000 + state.offset - sample.time) * 1000 : NaN;
+    statusBox.textContent =
+      (state.connected ? 'connected, page ' + state.id + ', screen ' + state.screen +
+       (state.views.length > 1 ? ' (' + state.views.join(', ') + ')' : '') : 'not connected') +
+       (desync ? ', desync' : '') + '\n' +
+      'screen    ' + state.refresh.toFixed(1) + ' frames a second, ' + canvas.width + ' x ' + canvas.height + '\n' +
+      'network   ' + state.roundTrip.toFixed(1) + ' ms there and back\n' +
+      'heading   ' + (sample ? (sample.smooth * 180 / Math.PI).toFixed(1) + ' deg, ' + age.toFixed(0) + ' ms old' : 'none yet') + '\n' +
+      (state.scene ? state.scene.name + (state.test ? ', ' + state.test.label : '') : 'nothing is running') + '\n' +
+      'tap to hide this. It is hidden while an experiment runs';
+  }
+
+  // ----------------------------------------------------------- the computer
+  function ping() {
+    if (state.connected) state.socket.send(JSON.stringify({type: 'ping', t0: performance.now()}));
+  }
+
+  function pong(msg) {
+    // the clock of the computer when it answered, against the middle of the
+    // time that the question and the answer were under way. The fastest of
+    // the last answers is the one to trust
+    const back = performance.now(), trip = back - msg.t0;
+    state.pings.push({trip: trip, offset: msg.time - (msg.t0 + trip / 2) / 1000});
+    if (state.pings.length > 40) state.pings.shift();
+    let best = state.pings[0];
+    for (const one of state.pings) if (one.trip < best.trip) best = one;
+    state.offset = best.offset;
+    state.roundTrip = best.trip;
+    state.synced = true;
+    state.socket.send(JSON.stringify({type: 'clock', offset: best.offset, rtt: best.trip}));
+  }
+
+  function info() {
+    if (!state.connected) return;
+    let renderer = '';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    if (ext) renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+    state.socket.send(JSON.stringify({
+      type: 'info', agent: navigator.userAgent, width: canvas.width, height: canvas.height,
+      pixel_ratio: window.devicePixelRatio || 1, refresh: state.refresh, renderer: renderer,
+      desync_asked: desync, desync: !!(gl.getContextAttributes() || {}).desynchronized,
+      upright: canvas.height >= canvas.width,
+      full_screen: !!document.fullscreenElement}));
+  }
+
+  function onText(msg) {
+    if (msg.type === 'pong') {
+      pong(msg);
+    } else if (msg.type === 'hello') {
+      state.id = msg.id;
+      state.screen = msg.screen;
+      state.views = msg.views || [];
+      state.display = msg.display;
+      state.patch = msg.patch;
+      state.codes = msg.codes;
+    } else if (msg.type === 'scene') {
+      buildScene(msg);
+      state.socket.send(JSON.stringify({type: 'ready', run: msg.run}));
+      info();
+      // the fly should not see the words
+      showStatus();
+    } else if (msg.type === 'test') {
+      if (!state.scene || state.scene.run !== msg.run) return;
+      for (const name in msg.items) msg.items[name].pos = [0, 0, 0];
+      // the frames that this page has drawn of the test
+      msg.count = 0;
+      state.test = msg;
+      // a light of its own takes the place of the flash at the start
+      state.flashLeft = msg.light ? 0 : (msg.flash || 0);
+    } else if (msg.type === 'change') {
+      if (!state.test) return;
+      for (const name in msg.items) {
+        const item = state.test.items[name];
+        if (item) Object.assign(item, msg.items[name]);
+      }
+      if (!state.test.light) state.flashLeft = msg.flash || 0;
+    } else if (msg.type === 'flash') {
+      state.flashLeft = msg.frames || 1;
+      state.flashes += 1;
+    } else if (msg.type === 'idle') {
+      report();
+      state.test = null;
+      state.scene = null;
+      showStatus();
+    }
+  }
+
+  function connect() {
+    const scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    const socket = new WebSocket(scheme + location.host + '/socket' + location.search);
+    socket.binaryType = 'arraybuffer';
+    state.socket = socket;
+    socket.onopen = function () {
+      state.connected = true;
+      state.pings = [];
+      info();
+      // a burst to set the clock, then a few each second to keep it
+      for (let i = 0; i < 10; i++) setTimeout(ping, 30 * i);
+    };
+    socket.onmessage = function (event) {
+      if (typeof event.data === 'string') { onText(JSON.parse(event.data)); return; }
+      const vals = new Float64Array(event.data);
+      if (vals[0] === state.codes.sample) {
+        state.sample = {number: vals[1], time: vals[2], smooth: vals[3], raw: vals[4], velocity: vals[5]};
+        state.samples += 1;
+      }
+    };
+    socket.onclose = function () {
+      state.connected = false;
+      state.scene = null;
+      state.test = null;
+      setTimeout(connect, 1000);
+    };
+  }
+
+  setInterval(ping, 250);
+  setInterval(info, 5000);
+  document.body.addEventListener('click', function (event) {
+    if (event.target === fullButton) return;
+    // a tap during an experiment changes nothing
+    if (state.scene && !debug) return;
+    state.showStatus = !state.showStatus;
+    showStatus();
+  });
+  fullButton.addEventListener('click', function () {
+    fullButton.classList.add('hidden');
+    const root = document.documentElement;
+    // a browser that cannot do it (an iPhone) does not get the button back
+    if (!root.requestFullscreen) state.fullGone = true;
+    if (root.requestFullscreen) root.requestFullscreen().catch(function () {});
+    // keep the screen on, where the browser lets a page ask (it needs https, or this computer itself)
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
+  });
+  connect();
+  requestAnimationFrame(frame);
+})();

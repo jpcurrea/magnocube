@@ -1,0 +1,22 @@
+mseq_test_phone  <-  phone/mseq_test_exp.py
+
+1. FILE: phone/mseq_test_exp.py. The other two of this name (cur_1, cur_2) are the same experiment on the tether:
+   see mseq_test.json and its notes. This one differs in: power 10 (line 25) against 11, the DAQ gets 0 and 255
+   (line 30) against -5 and 5, no leftover sphere, and every DAQ call is guarded by "if hc.daq".
+2. FRAME RATE: hc.scheduler.freq (the display of the phone; not said in the script). One value of the sequence a
+   frame, so the test lasts 1023 / freq seconds. TESTS: old 1, description 1.
+3. EXACT: the sequence: hc.tools.mseq(2, 10, 0, 0) (line 25) is the very sequence of build.sequence(kind='mseq',
+   power=10, which=0) (checked value for value); reference light 0 white where it is 1, black where it is -1
+   (lines 27-29, 61); the DAQ channel holostim_writer gets 255 and 0 with it (lines 30, 60), 0 before and after
+   (lines 55, 63), and is recorded into the data file (line 40): all of that is the device daq as it is by
+   default; duration "light"; background [.5, .5, .5, 1], and black after the experiment (line 44:
+   "end_background": [0, 0, 0, 1]); far 5.
+   This is the example in the docstring of build.script, with one change: see the first point below.
+4. APPROXIMATE:
+   - devices. The script is in the phone folder, but it uses the camera: it stores the video (line 36), reads
+     the heading on every frame (line 59) and shows the stimulus in the video display (line 58). The preset
+     "phone" has no camera, so the description says {"preset": "phone", "camera": true}, which is what the
+     script does. If the phone rig has no camera, take "camera" out: that is then the plain preset.
+   - the old test has 1023 frames, the test of build 1024 (its first frame only starts it).
+5. MISSING: nothing.
+6. BUGS: none seen. The docstring says "8 bits and a 2-bit shift register"; the code has 10.

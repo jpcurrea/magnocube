@@ -1,0 +1,57 @@
+thrust_yaw_closed.json
+
+1. FILE
+   Describes old_3\thrust_yaw_closed_exp.pyx (the only version; a .pyx, so the scheduler did not load it).
+   Its experiment is called 'thrust_speed_tuning'.
+
+2. FRAME RATE AND TESTS
+   Any frame rate: a test is 5 * hc.scheduler.freq frames = 5 s (line 12).
+   Tests: 22 in the old script, 22 in the description, in the same order: 11 speeds (outer loop, line 79),
+   each at gain -1 and then 0 (line 80). No rest.
+
+3. EXACT
+   - The layer of dots (line 32): 5 000 000 white dots in a box 3162.28 wide and long and 10 high:
+     [[-1581.1388, 1581.1388], [-5, 5], [-1581.1388, 1581.1388]] (dots_per_cube is 50 here, and y is -far to far).
+     The dots are of size 5, which holocore draws now.
+   - far 5, background [0, 0, 0, 1], 5 s a test, the number and the order of the tests.
+   - The speeds. SIGNS: this script does not move the dots. It moves the viewpoint of the window:
+     hc.window.inc_thrust(velocity) on every frame (line 93), and a positive number moves the viewpoint
+     along +z, which is backwards (the arrow keys of flow_exp have 'up' = inc_thrust(-.05)). So
+     thrust = -velocity: the old -0.5 ... 0.5 are written as thrust 0.5 ... -0.5, forward flight first.
+
+4. APPROXIMATE: the description is what the script evidently MEANS, not what its code shows
+   The name of the file and of the experiment say: thrust speed tuning, with the yaw closed (-1) or open
+   (0). That is what the description makes: thrust along the heading of the fly, relative (the fly
+   steers), gain -1 or 0. The code of the old script does something else in two ways (read against
+   magnocube's holocube/windows.py as it is now; the windows.py of the day may have differed):
+   a) The direction of the flight is fixed in the arena. Line 91 turns the viewpoint to the angle of the
+      virtual object 'fly_heading' (window.set_rot_angles), and line 93 moves the viewpoint along the z
+      axis of the world (inc_thrust is "self.pos += dis * array([0, 0, 1])": the line that used the
+      rotation is commented out in windows.py). What is seen is R(-yaw) (q - pos). With gain -1 the yaw
+      is the heading at the start of the test, h0, and stays; the dots then slide along R(-h0) z: the
+      point they stream from is at -h0 in the arena, the mirror image of where the fly faced, and it
+      does not follow the fly. A description has "relative": false, which is the heading at the start
+      (+h0), and no direction that is fixed in the arena.
+      Needs, to be exact: "relative": "arena" (the direction is counted from the front of the arena),
+      and only if the owner wants this old behaviour back.
+   b) Gain 0 is not open loop here. With gain 0 the viewpoint is turned to the heading h, so the world is
+      drawn turned by -h on screens that stand still: it turns against the fly, twice as fast on the eye
+      as a world that stays put. In the terms of a description that is a gain of -2 on the dots, not 0
+      (a viewpoint with gain g is a stimulus with gain -g - 2). The scripts that turn the stimulus
+      (pts.set_pos_rot, as in optic_flow_4_kinds) do not have this.
+
+5. MISSING
+   - hc.window.set_near(.1) (line 46): a description has "far" and no "near". 0.1 is the default of the
+     viewport config, so nothing is lost unless that file says otherwise.
+   - At its end the old experiment sets far 3 and the background it found. Description:
+     "end_background": [0, 0, 0, 1], black, which is what a window of holocore has when it is made,
+     unless the config of the viewports or something else set another colour before the script was
+     loaded. build sets far 1.
+   - The stored data are named optic_flow, start_angle, velocity, fly_heading, positions in the old file.
+
+6. BUGS (for the owner)
+   - See 4a and 4b: with this code the "closed" tests were a flow in a fixed direction of the arena, and
+     the "open" tests a world that turned against the fly. If the recordings of this script are ever
+     analysed, they should be read that way.
+   - pts.reset_pos_rot (line 97) resets dots that were never moved; the viewpoint is reset by
+     window.reset_pos_rot (line 106).

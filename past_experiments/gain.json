@@ -1,0 +1,204 @@
+{
+ "name": "gain exp",
+ "about": "The effect of the gain on the response to a field of dots, dark or light: 11 gains. The dots stand still for 1.5 s and then swing 30 degrees to either side for 1.5 s.",
+ "duration": 3,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "dark",
+   "kind": "points",
+   "num": 5000,
+   "extent": [
+    [
+     -20,
+     20
+    ],
+    [
+     -5,
+     5
+    ],
+    [
+     -5,
+     5
+    ]
+   ],
+   "size": 4,
+   "color": 0
+  },
+  {
+   "name": "bright",
+   "kind": "points",
+   "num": 5000,
+   "extent": [
+    [
+     -20,
+     20
+    ],
+    [
+     -5,
+     5
+    ],
+    [
+     -5,
+     5
+    ]
+   ],
+   "size": 4,
+   "color": 1
+  }
+ ],
+ "fixed": {
+  "dots.wave": {
+   "kind": "sine",
+   "amplitude": 30,
+   "frequency": 0.5,
+   "delay": 1.5
+  }
+ },
+ "tests": [
+  {
+   "about": "gain -2",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": -2
+   }
+  },
+  {
+   "about": "gain -1.1",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": -1.1
+   }
+  },
+  {
+   "about": "gain -1",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": -1
+   }
+  },
+  {
+   "about": "gain -0.9",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": -0.9
+   }
+  },
+  {
+   "about": "gain -0.5",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": -0.5
+   }
+  },
+  {
+   "about": "gain 0",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": 0
+   }
+  },
+  {
+   "about": "gain 0.5",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": 0.5
+   }
+  },
+  {
+   "about": "gain 0.9",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": 0.9
+   }
+  },
+  {
+   "about": "gain 1",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": 1
+   }
+  },
+  {
+   "about": "gain 1.1",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": 1.1
+   }
+  },
+  {
+   "about": "gain 2",
+   "choose": {
+    "dots": [
+     "dark",
+     "bright"
+    ]
+   },
+   "fixed": {
+    "dots.gain": 2
+   }
+  }
+ ],
+ "rest": {
+  "duration": 1.5,
+  "fixed": {
+   "dark.gain": -1
+  }
+ }
+}

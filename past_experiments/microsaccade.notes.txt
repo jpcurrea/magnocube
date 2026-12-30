@@ -1,0 +1,16 @@
+microsaccade.json
+1. FILE: old_6/microsaccade_exp.pyx (the only one; .pyx: not loaded). It is an older form of gain_exp.pyx with the same docstring; it differs in: 2 s tests, a sine of 2 Hz, a gray background, a new cloud for every test, no rest, the gain set with hc.camera.set_heading_gain(gain + 1).
+2. FRAME RATE: 120 (line 24: DURATION * 120 # 120 fps). TESTS: old 22 (11 gains x dark, light), description 22, same order (11 groups, one for each gain, because choose is the outermost loop of a group).
+3. EXACT: the 11 gains; clouds of 5000 dots in the box (-20, 20), (-5, 5), (-5, 5), size 4, black or white; gray background .5; far 3; 2 s; still for 1 s, then a sine of 30 degrees.
+   Assumed: set_heading_gain(gain + 1) with set_yaw(update_heading) (lines 60, 62) turns the view by (gain + 1) times the heading, which is the motion gain `gain` (gain_exp.pyx lines 62-70 says so). Assumed: set_ry took degrees then (July 2022).
+4. APPROXIMATE:
+   - line 55: a new cloud of dots is made for each of the 22 tests. Description: one dark and one light cloud, each used 11 times. build.py: a points argument shuffle=True, new places for the dots at the start of every test (hc.stim.Points has shuffle()). It can be done now with 22 stimuli written out.
+5. MISSING: nothing that the fly sees. Its data folder was "gain_exp" (line 19), shared with gain_exp; the description has its own name.
+6. BUGS:
+   - the name of the file: nothing in it is about saccades. It is the gain experiment.
+   - lines 27-30: ts spans 2 s in 1 s of frames: the sine of "freq = 2" is 4.03 Hz as computed. Description: 2 Hz. Change frequency to 4 for the array as computed.
+   - line 68: hc.window.reset_pos at the end of a test, where the other scripts have reset_rot: the yaw of the view is not taken back.
+
+NAMES
+   - The light bar of the old script (stim_light) is the stimulus "bright" here: "light" is a key of a test
+     (the reference light), so a stimulus cannot have that name.

@@ -1,0 +1,10 @@
+{
+  "name": "web starfield",
+  "about": "A cloud of dots that the fly moves through, on a phone.",
+  "duration": 6,
+  "far": 5,
+  "stimuli": [
+    {"name": "dots", "kind": "points", "num": 3000, "extent": 5, "size": 2}
+  ],
+  "vary": {"dots.thrust": [0.0, 0.02], "dots.gain": [-1, 0]}
+}

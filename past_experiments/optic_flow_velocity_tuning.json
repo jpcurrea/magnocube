@@ -1,0 +1,15 @@
+{
+ "name": "optic_flow_velocity_tuning",
+ "about": "Closed loop translation through a layer of dots: thrust speed tuning (here backward flight only), with the rotation of the dots open (0) or closed (-1). A thin vertical line marks where the fly faces.",
+ "duration": 2,
+ "far": 5,
+ "background": [0, 0, 0, 0],
+ "stimuli": [
+  {"name": "pts", "kind": "points", "num": 5000000,
+   "extent": [[-790.5694, 790.5694], [-2.5, 2.5], [-790.5694, 790.5694]], "size": 5, "color": 1},
+  {"name": "crosshair", "kind": "cylinder", "dist": 4, "gain": 0,
+   "pattern": {"kind": "bar", "width": 6, "value": 255, "center": -1.40625, "length": 256}}
+ ],
+ "vary": {"pts.gain": [0, -1], "pts.thrust": [-0.4, -0.2, -0.1, -0.05]},
+ "fixed": {"crosshair.gain": 0}
+}

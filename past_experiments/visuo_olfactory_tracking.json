@@ -1,0 +1,33 @@
+{
+ "name": "visuo_olfactory_tracking_exp",
+ "about": "Does tracking an odor depend on visual texture? 15 seconds of a 30 degree grating that stays put in the arena, then 15 seconds in which either the grating goes (all dark) or a dark mask comes on that leaves a soft window on the grating behind the fly, with and without the odor. The dots that turn are the rest.",
+ "devices": {"odor": {"odor": 1, "air": 0}},
+ "duration": 30,
+ "far": 3,
+ "background": [0, 0, 0, 1],
+ "stimuli": [
+  {"name": "grating", "kind": "cylinder", "dist": 2,
+   "pattern": {"kind": "grating", "period": 30, "low": 0, "high": 255, "phase": 0, "length": 1024}},
+  {"name": "mask", "kind": "cylinder", "dist": 1, "order": 1, "gain": 0,
+   "pattern": {"kind": "mask", "value": 0, "center": 179.82421875, "std": 30, "length": 1024}},
+  {"name": "pts", "kind": "points", "num": 1000, "extent": [[-5, 5], [-5, 5], [-5, 5]], "size": 4, "color": 1}
+ ],
+ "triggers": [{"name": "half", "kind": "after", "seconds": 15}],
+ "fixed": {"grating.gain": -1, "grating.anchor": "arena", "mask.gain": 0, "mask.hidden": true},
+ "tests": [
+  {"about": "no odor, the grating goes",
+   "fixed": {"data": {"mask_on": false, "bg": "grating"}},
+   "when": [{"trigger": "half", "set": {"mask.gain": -1, "grating.shown": false}}]},
+  {"about": "no odor, the mask comes on",
+   "fixed": {"data": {"mask_on": true, "bg": "grating"}},
+   "when": [{"trigger": "half", "set": {"mask.gain": -1, "mask.shown": true}}]},
+  {"about": "odor, the grating goes",
+   "fixed": {"odor": true, "data": {"mask_on": false, "bg": "grating"}},
+   "when": [{"trigger": "half", "set": {"mask.gain": -1, "grating.shown": false}}]},
+  {"about": "odor, the mask comes on",
+   "fixed": {"odor": true, "data": {"mask_on": true, "bg": "grating"}},
+   "when": [{"trigger": "half", "set": {"mask.gain": -1, "mask.shown": true}}]}
+ ],
+ "rest": {"duration": 3,
+          "fixed": {"pts.gain": -1, "pts.wave": {"kind": "sweep", "amplitude": 720, "frequency": 0.125}}}
+}

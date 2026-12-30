@@ -1,0 +1,57 @@
+flow_6_degrees.json
+
+1. FILE
+   Describes cur_2\flow_6_degrees_exp.pyx (the only version; a .pyx, so the scheduler did not load it).
+   Its experiment is called 'flow_6_dof'.
+
+2. FRAME RATE AND TESTS
+   Any frame rate: a test is 20 * hc.scheduler.freq frames = 20 s (line 92; its comment says 10 seconds).
+   Tests: 2 in the old script as it stands, 2 in the description, in the same order (gain 0 "open", then
+   -1 "closed"). The design in the comments is much larger (slip, lift and thrust, pitch, yaw and roll,
+   each both ways, at both gains), but the loops are cut down to one case (lines 109-110) and the
+   add_test of the rotations is commented out (line 189). No rest.
+
+3. EXACT
+   - The layer of dots (line 30): 5 000 000 white dots in [[-1581.1388, 1581.1388], [-5, 5], [-1581.1388, 1581.1388]],
+     of size 4, which holocore draws now.
+   - far 5, background [0, 0, 0, 1], 20 s a test, the two gains in their order.
+   - The speed, 0.3 a frame (line 106 overwrites the ramp of lines 104-105 with a constant).
+
+4. APPROXIMATE
+   - The translation. SIGNS: line 109 pairs the label 'thrust' with dim 0, which is x, and flip is False,
+     so the step is [-0.3, 0, 0] (line 117). It is not given to the dots: the virtual object
+     'heading_subj' (gain 0, start 0) adds it up unturned, and line 136 puts the VIEWPOINT of the window
+     there (window.set_pos). The viewpoint goes to -x, its left, by 0.3 a frame, so the dots slide to
+     the right: a fly that slips to its LEFT. Written as "pts.slip": -0.3 (for a stimulus that is the
+     step [+0.3, 0, 0]: the sign turns over because the viewpoint moves and not the dots).
+     The direction is fixed in the arena (x of the world, whatever the fly does): "pts.relative": false
+     with "pts.anchor": "arena". relative false keeps the direction that the travel has when the test
+     starts, and the anchor has that count from the angle 0 of the arena and not from where the fly
+     faces at that moment. For the test with gain -1 that is the old one: the dots stay put in the
+     arena and slide along its x, whatever the fly does (tried: the script that build makes, run
+     without a window and with a made-up heading that turns all the time, keeps the dots at the angle 0
+     and takes every step along the same axis). For the test with gain 0 see the next point.
+   - The gains. Line 134 turns the viewpoint, not the dots, to the angle of 'fly_heading', which line 121
+     gives the gain and a start angle of 0. Gain -1 is then a world that stays put in the arena: the
+     same as pts.gain -1. Gain 0 turns the viewpoint with the fly, so the world is drawn turned against
+     the fly: in the terms of a description that is a gain of -2, not the open loop that the label
+     'open' says. The description keeps the numbers of the script (0 and -1), which is what it means.
+
+5. MISSING
+   - Everything that is switched off in the old script, and that a description could say if it were on:
+     thrust and lift ("pts.thrust", "pts.lift"), the other sign (flip), and pitch and roll at 1000 degrees
+     a second ("pts.pitch": 1000, "pts.roll": 1000; lines 153-189). Not in the json, since the old script
+     does not run them: the number of tests is kept at 2.
+   - hc.window.set_near(.1) (line 45): a description has no "near" (0.1 is the default).
+   - The stored data (motion_gain, flipped, optic_flow, fly_heading, heading_subj, positions).
+
+6. BUGS (for the owner)
+   - The script is in the middle of being debugged: "test: something is wrong here! these angles do not
+     behave as expected in several ways!" (line 99).
+   - Line 109: the label 'thrust' goes with dim 0, the x axis, so what is stored as optic_flow = 'thrust'
+     is a sideways flow.
+   - Line 42: add_virtual_object(..., object=False, ...) is an argument that magnocube's camera.py does
+     not have now, so the file would not load as it is.
+   - Line 92: 20 s of frames with the comment "10 seconds". Lines 96-100 make arrays (angles) that
+     nothing uses.
+   - As in thrust_yaw_closed: gain 0 on the viewpoint is not open loop (see 4).

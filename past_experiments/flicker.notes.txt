@@ -1,0 +1,20 @@
+flicker  <-  old_3/flicker_exp.py (the only version)
+
+1. FILE: old_3/flicker_exp.py. No other version.
+2. FRAME RATE: 120, which the script says itself (line 50, num_frames = 120 * 5). TESTS: old 1, description 1.
+3. EXACT: one test of 5 s (600 frames at 120 Hz); far 3; the video and a data file stored; no rest.
+4. APPROXIMATE:
+   - THE STIMULUS. Lines 52-56: hc.stim.Movable_grating(hc.window, coords=[[0, 0, 0]], tf=60, sf=0): a grating
+     with a spatial frequency of 0, so one even field, that goes through its cycle 60 times a second: a flicker
+     at 60 Hz, which at 120 frames a second is two frames a cycle. That class is not in holocore (not in
+     stimuli.py, nor in the older copies I could find), so I cannot say how large it was, where it was, how
+     light and dark, or whether a sine sampled twice a cycle showed any change at all (at phase 0 it does not).
+     The description has the nearest thing a description can say: "background": {"kind": "square", "frequency":
+     60}, the whole field black and white on alternate frames. Needed, if this experiment is wanted again: a
+     stimulus of the kind "flicker" (a surface, or a cylinder with a uniform pattern, whose brightness follows
+     a sequence: square or sine, a frequency, low and high), or "kind": "sine" for build.sequence.
+   - line 62: the background of the experiment is [0, 0, 0, 0]; in the description the background flickers.
+5. MISSING:
+   - nothing is read from the camera in the old test (no update_heading in lines 85-87) and no data of the test
+     are stored (no add_test_data): only the video. build reads the heading on every frame and stores the test.
+6. BUGS: line 49, DURATION = np.inf, is not used. The docstring is that of the blurred edge experiments.

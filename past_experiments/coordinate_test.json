@@ -1,0 +1,37 @@
+{
+ "name": "coordinate test",
+ "about": "One white line on black, to check the directions: with a gain of -2, -1, 0, 1 and 2.",
+ "duration": 5,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "bg",
+   "kind": "cylinder",
+   "dist": 2,
+   "bottom": -36,
+   "top": 36,
+   "pattern": {
+    "kind": "bar",
+    "width": 2.8125,
+    "value": 255,
+    "center": 0,
+    "length": 128
+   }
+  }
+ ],
+ "vary": {
+  "bg.gain": [
+   -2,
+   -1,
+   0,
+   1,
+   2
+  ]
+ }
+}

@@ -1,0 +1,20 @@
+blurred_edge_speed_OL  <-  cur_1/blurred_edge_speed_OL_exp.py (the only version)
+
+1. FILE: cur_1/blurred_edge_speed_OL_exp.py. No other version of this name. Its twin blurred_edge_speed_CL
+   differs only in the gain (line 168) and the folder name.
+2. FRAME RATE: hc.scheduler.freq, 120 assumed. Lengths are in seconds and speeds in radians a second, so the
+   description does not depend on it. TESTS: old 20, description 20 (2 edges x 2 directions x 5 speeds), same order.
+3. EXACT: the two cylinders (edge_on, edge_off: 256 columns, the jump at column 128 = azimuth 180, build.edge gives the same 256 values as lines 112-140; grays; dist 2; all the height of the walls; 64 divisions); gain 0, set at the start of every test with the heading of
+   that moment (line 174), as build does; no blur (line 171 is commented out); 10 s; far 3; no rest.
+   The velocity is worked out from two factors in the old script (velo = direction * speed, line 167): the
+   description writes the 10 values out, -33.75 ... -540 and then 33.75 ... 540 deg/s (SPEED / 4, / 2, x 1, x 2,
+   x 4 with SPEED = 135 deg/s), which is the order of the old loops (direction outside, speed inside).
+   Bookkeeping that every description changes and that is not counted below: build stores its own keys for a test (<stimulus>_gain, _velocity, _blur, _orientation ...) and not the old ones; each cylinder has a virtual object of its own name; build always draws the stimulus around the fly in the video display (camera.get_background).
+4. APPROXIMATE: nothing, apart from the bug below.
+5. MISSING: nothing.
+6. BUGS: line 169, oris = np.arange(num_frames) * direction * velo / hc.scheduler.freq, with velo = direction *
+   speed already (line 167). The direction is in it twice, so the edge revolved the SAME way (positive) in all 20
+   tests, while the stored 'velo' is negative in the first 5 of each edge. The description has what the script
+   evidently means: both directions. To describe what actually ran, the velocities are
+   [33.75, 67.5, 135, 270, 540, 33.75, 67.5, 135, 270, 540]. Anyone who analyses recordings of this script by the
+   stored 'velo' should know.

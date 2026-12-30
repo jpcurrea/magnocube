@@ -1,0 +1,31 @@
+motion_vs_luma_bar_wagging  <-  cur_2/motion_vs_luma_bar_wagging_exp.py
+
+1. FILE: cur_2/motion_vs_luma_bar_wagging_exp.py (newest). The same md5: "cur_2/motion_vs_luma_bar_wagging_exp
+   copy.py", old_3/motion_vs_luma_bar_wagging_exp.py and its "copy".
+   old_5/motion_vs_luma_bar_wagging_exp.py: another design, described in motion_vs_luma_bar_wagging_old5.json:
+   three kinds of bar (motion, light, dark) on a background that is never turned, a wag of 180 degrees, cylinders
+   72 degrees high, 12 tests.
+2. FRAME RATE: hc.scheduler.freq, 120 assumed. The wag is made from times in seconds (lines 126-138), but see
+   BUGS for how the number of frames gets into it. TESTS: old 6, description 6: random stripes with gain -1
+   (right, left) and gain 0 (right, left), then gray (right, left), the old order (lines 170-208).
+3. EXACT: the background: 512 random stripes, white and black, radius 3 (lines 56-58, 72-82); the gray cylinder:
+   128, radius 3 (lines 83-86); the bar: 30 degrees (44 columns) of the sequence of the background from a place
+   picked at random, in the columns 106 to 149, nothing around it, radius 1 (lines 87-115); bar gain 0; background
+   gain -1 or 0 set at the start of every test (line 181); the bar at -90 degrees, then wagging: right =
+   -(90 + sweep) and left = (90 + sweep) - 180, lines 138-141, which are both a start of -90 with a sweep of -135
+   and of 135; 10 s; far 5; no rest.
+   Bookkeeping that every description changes and that is not counted below: build stores its own keys for a test (<stimulus>_gain, _velocity, _orientation ...) and not the old ones, and each stimulus has a virtual object of its own name.
+4. APPROXIMATE:
+   - the wag is "frequency": 2, "delay": 1, what the script means. What it ran is a frame and 0.08 % off: see
+     BUGS. The two differ by up to 8.5 degrees at a moment (the bar moves at 540 deg/s, 4.5 degrees a frame).
+   - "order": 1 for the bar is not in the old script (see the notes of revolving_fbar).
+5. MISSING: nothing. (mseq2, lines 99-101, is made and not used: the bar is a piece of the first sequence.)
+6. BUGS:
+   - line 133, ts = np.linspace(0, DURATION, num_frames): linspace counts both ends, so the times are 10 / 1199
+     s apart and not 1 / 120. So (a) the wag starts at frame 119 (line 134: the last time <= 1), 0.9917 s into
+     the test, and (b) it goes at 2 * 1200 / 1199 = 2.00167 Hz. The description has 1 s and 2 Hz, which is what
+     is evidently meant. To get what actually ran, to the last digit (checked: within 1e-12 degrees on every
+     frame), use "frequency": 2.0016680567139282, "delay": 0.9916666666666667.
+   - the docstring says 12 tests with dark, light and motion bars. That is the design of old_5; this file has 6.
+   - line 150: the start angle of the bar is set to 0 and its gain to 0 once. With a gain of 0 the start angle
+     plays no part, so this is no difference.

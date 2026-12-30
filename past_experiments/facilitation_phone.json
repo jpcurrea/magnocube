@@ -1,0 +1,16 @@
+{
+ "name": "facilitation",
+ "about": "Pat Shoemaker's test of facilitation, as run on the phone: a 5 degree dark spot crosses a patch of 60 by 80 degrees on the right, from 25 to 85 degrees of azimuth, in 1 to 5 pieces that jump between 5 level tracks. One test for each number of pieces and each first track. The DAQ output is high during each test.",
+ "devices": {"preset": "phone"},
+ "duration": "path",
+ "far": 5,
+ "background": [0.5, 0.5, 0.5, 1],
+ "end_background": [0, 0, 0, 1],
+ "stimuli": [
+  {"name": "spot", "kind": "spot", "size": 5, "value": 1, "dist": 1}
+ ],
+ "vary": {"spot.path.segments": [1, 2, 3, 4, 5], "spot.path.first": [0, 1, 2, 3, 4]},
+ "fixed": {"spot.gain": 0,
+           "spot.path": {"width": 60, "height": 80, "tracks": 5, "center": [55, 0], "speed": 60, "frames": 60,
+                         "leap": 2, "reach": 3, "repeat": false}}
+}

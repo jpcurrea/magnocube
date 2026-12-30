@@ -1,0 +1,20 @@
+revolving_fbar  <-  cur_2/revolving_fbar_exp.py
+
+1. FILE: cur_2/revolving_fbar_exp.py (newest). old_3/revolving_fbar_exp.py and old_3/revolving_fbar_exp.pyx are
+   the same file (same md5).
+   old_5/revolving_fbar_exp.py: another design, described in revolving_fbar_old5.json: the background revolves
+   too (-135, 0, 135 deg/s), the bar is always in open loop, and the cylinders are 72 degrees high (12 tests).
+2. FRAME RATE: hc.scheduler.freq, 120 assumed; lengths are in seconds and velocities in radians a second.
+   TESTS: old 8, description 8 (2 background gains x 2 bar gains x 2 velocities), same order (lines 170-206).
+3. EXACT: the background: 512 random stripes (an m-sequence picked at random, the first column dark), white and
+   black, radius 2, all the height of the walls; the bar: 30 degrees (44 columns) of that sequence from a place
+   picked at random, in the columns 106 to 149 (its middle at 90 degrees), nothing around it, radius 1; both
+   gains set at the start of every test with the heading of that moment (lines 180-181); the bar starts at 180
+   degrees and revolves at -180 or 180 deg/s (bar_velocities = [-pi, pi], lines 174-175); 10 s; far 5; no rest.
+   This is the example in the docstring of build.py, and magno_experiments/revolving_fbar_build_exp.py in the repo.
+   Bookkeeping that every description changes and that is not counted below: build stores its own keys for a test (<stimulus>_gain, _velocity, _orientation ...) and not the old ones, and each stimulus has a virtual object of its own name.
+4. APPROXIMATE:
+   - "order": 1 for the bar is not in the old script, which gives neither cylinder an order. The description has
+     it because the port in the repo has it, so that the bar is drawn in front of the background for certain.
+5. MISSING: nothing. (The triangle wave of lines 121-132 and bg_velocities, line 136, are made and never used.)
+6. BUGS: none seen. The docstring describes an older design (7 x 7 x 4 tests of 3 s).

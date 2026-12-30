@@ -1,0 +1,15 @@
+{
+ "name": "translation_along_azimuth",
+ "about": "Closed loop translation through a layer of dots along an azimuth: the fly travels at 0.1 a frame in a direction 30 to 330 degrees to the right of where it faces, with the rotation of the dots closed. A thin vertical line marks where the fly faces.",
+ "duration": 10,
+ "far": 5,
+ "background": [0, 0, 0, 0],
+ "stimuli": [
+  {"name": "pts", "kind": "points", "num": 5000000,
+   "extent": [[-790.5694, 790.5694], [-2.5, 2.5], [-790.5694, 790.5694]], "size": 5, "color": 1},
+  {"name": "crosshair", "kind": "cylinder", "dist": 4, "gain": 0,
+   "pattern": {"kind": "bar", "width": 6, "value": 255, "center": -1.40625, "length": 256}}
+ ],
+ "vary": {"pts.direction": [30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]},
+ "fixed": {"pts.gain": -1, "pts.thrust": 0.1, "crosshair.gain": 0}
+}

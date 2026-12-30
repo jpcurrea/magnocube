@@ -1,0 +1,78 @@
+{
+ "name": "WF velocity tuning",
+ "about": "A background of random stripes, of 128 or of 512 stripes, in closed loop: it stands still for 1 s and then revolves for 3 s at one of 25 velocities from -540 to 540 degrees a second.",
+ "duration": 4,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "bg_128",
+   "kind": "cylinder",
+   "dist": 2,
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "random_stripes",
+    "length": 128
+   }
+  },
+  {
+   "name": "bg_512",
+   "kind": "cylinder",
+   "dist": 2,
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "random_stripes",
+    "length": 512
+   }
+  }
+ ],
+ "choose": {
+  "bg": [
+   "bg_128",
+   "bg_512"
+  ]
+ },
+ "vary": {
+  "bg.velocity": [
+   -540,
+   -495,
+   -450,
+   -405,
+   -360,
+   -315,
+   -270,
+   -225,
+   -180,
+   -135,
+   -90,
+   -45,
+   0,
+   45,
+   90,
+   135,
+   180,
+   225,
+   270,
+   315,
+   360,
+   405,
+   450,
+   495,
+   540
+  ]
+ },
+ "fixed": {
+  "bg.gain": -1,
+  "bg.anchor": "experiment",
+  "bg.delay": 1
+ }
+}

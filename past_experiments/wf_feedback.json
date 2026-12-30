@@ -1,0 +1,70 @@
+{
+ "name": "WF feedback",
+ "about": "A background of random stripes at 9 gains from -4 to 4. It stands still for 1.73 s and then moves for 4.27 s (512 frames): as a triangle wave, as a sawtooth to either side, or on a random walk, each within 15 degrees to either side.",
+ "duration": 6,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "bg",
+   "kind": "cylinder",
+   "dist": 2,
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "random_stripes",
+    "length": 128
+   }
+  }
+ ],
+ "vary": {
+  "bg.gain": [
+   -4,
+   -2,
+   -1,
+   -0.5,
+   0,
+   0.5,
+   1,
+   2,
+   4
+  ],
+  "bg.wave": [
+   {
+    "kind": "triangle",
+    "amplitude": 15,
+    "frequency": 2,
+    "delay": 1.7333333333333334
+   },
+   {
+    "kind": "sawtooth",
+    "amplitude": 15,
+    "frequency": 4,
+    "phase": 90,
+    "rising": false,
+    "delay": 1.7333333333333334
+   },
+   {
+    "kind": "sawtooth",
+    "amplitude": 15,
+    "frequency": 4,
+    "phase": 90,
+    "rising": true,
+    "delay": 1.7333333333333334
+   },
+   {
+    "kind": "walk",
+    "amplitude": 15,
+    "power": 9,
+    "shift": 1,
+    "delay": 1.7416666666666667
+   }
+  ]
+ }
+}

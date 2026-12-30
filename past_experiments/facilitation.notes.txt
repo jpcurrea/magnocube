@@ -1,0 +1,56 @@
+facilitation.json   (see also facilitation_phone.json)
+
+1. FILE
+   Describes cur_2\facilitation_exp.py. old_3\facilitation_exp.py is the same file.
+   phone\facilitation_exp.py: the same experiment, with the DAQ output high during each test (lines
+   202 and 214 are not commented out there): facilitation_phone.json. The two differ in nothing else.
+   old_3\facilitation_exp.pyx: NOT AN EXPERIMENT. A first draft (4 tracks, 60 degrees high) that never
+   touches hc and ends in a breakpoint() (line 44). Not described.
+
+2. FRAME RATE AND TESTS
+   60 frames a second, as the script says ("num_frames = int(duration * 60)  # 60 fps", line 33).
+   Tests: 25 in the old script (5 numbers of pieces, each from 5 first tracks; lines 194-195), 25 in the
+   description, with the number of pieces as the outer loop as in the old script. No rest.
+
+3. EXACT
+   - No heading is used: the spot is put at places of the arena (spot.set_pos, lines 199 and 209), and
+     no video is stored. So the devices have no camera: "display only", with the DAQ recording into the
+     data file (line 172; "pulse": false, since the write is commented out here) and the reference light
+     0 white during every test and dark after (lines 202 and 217; the mode 'on' of the device).
+   - The path: azimuth from 25 to 85 degrees to the right in 60 frames (xvals = linspace(-30, 30, 60)
+     less center_x = -55; x = sin(azimuth) is to the right), in 1 to 5 pieces of the same length, 5
+     tracks, track 0 the lowest. tracks(width=60, tracks=5, center=(55, 0)) makes the same 60 azimuths
+     (checked: no difference) and pieces of the same lengths. One test from each first track.
+   - The path is 60 FRAMES whatever the frame rate (line 38): "frames": 60. With it the "speed": 60 only
+     says that the spot goes to the right (checked at 60 and at 120 frames a second: 60 frames, the old
+     azimuths).
+   - The jumps (lines 67-121): a jump goes 2 or 3 tracks away (never 4: "< 4", lines 72 and 113) and no
+     track comes twice in one pass: "leap": 2, "reach": 3, "repeat": false. The rule is the old one;
+     which of the allowed tracks comes next is drawn by build (tried 1000 passes of 5 pieces: every
+     jump 2 or 3 tracks, every track once, never stuck).
+   - At its end the old experiment sets the background to black: "end_background": [0, 0, 0, 1].
+   - A test lasts one pass ("duration": "path"). far 5, background [0.5, 0.5, 0.5, 1].
+
+4. APPROXIMATE
+   - The first tracks. In the old script the 5 first tracks of each number of pieces come in a random
+     order in which neighbours are 2 or 3 apart and the first of all is track 0, 1 or 2 (lines 64-77).
+     Here they are 0, 1, 2, 3, 4 in that order. The same set of tests, in another order.
+   - The elevations. The old script puts the spot at y = sin(elevation) on a cylinder of radius 1
+     (lines 189-192), not on a sphere, so the tracks that are meant at -40, -20, 0, 20, 40 degrees are
+     really at -32.7, -18.9, 0, 18.9, 32.7, and the spot is further away on the outer tracks: 4.2
+     degrees wide there, not 5. The description has what is meant ("height": 80: tracks 20 degrees
+     apart, a spot of 5 degrees everywhere). The script has a "todo" about this at line 184.
+   - The spot is a sphere of 1000 points in the old script (hc.stim.Sphere) and a flat disk here.
+     "value": 1 is the colour that Sphere ends up with (its colors are filled with the integer 1, of
+     255): black, for all that can be seen.
+
+5. MISSING
+   - The camera calls of the old script (import_config, get_background) only feed the video display.
+   - The stored 'z' (the height of the spot on each frame); build stores spot_azimuths, spot_elevations
+     and spot_path.
+
+6. BUGS (for the owner)
+   - The speed is not the 200 degrees a second of line 30. That gives 18 frames, which lines 35-38 round
+     up to a multiple of 60: 60 frames for 60 degrees, so 60 degrees a second at 60 frames a second.
+   - Line 43 (order = [0, 2, 3, 1]) and line 61 (start_vals) are overwritten before they are used.
+   - Line 124 stops in a breakpoint() if two pieces in a row are on neighbouring tracks.

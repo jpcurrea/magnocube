@@ -1,0 +1,16 @@
+{
+ "name": "pt_flow_series_exp",
+ "about": "Open loop optic flow on the rigid tether: a cloud of dots slips past at 11 speeds, from 0.1 a frame to the left to 0.1 a frame to the right. Between tests the wingbeat analyzer steers a white bar.",
+ "devices": "rigid tether",
+ "duration": 1,
+ "far": 3,
+ "record": false,
+ "stimuli": [
+  {"name": "pts", "kind": "points", "num": 5000, "extent": [[-20, 20], [-5, 5], [-5, 5]], "size": 4, "color": 1},
+  {"name": "bar", "kind": "cylinder", "dist": 0.8, "bottom": -51.34, "top": 51.34,
+   "pattern": {"kind": "bar", "width": 10.7, "value": 255, "center": 0, "length": 720}}
+ ],
+ "vary": {"pts.slip": [-0.1, -0.08, -0.06, -0.04, -0.02, 0, 0.02, 0.04, 0.06, 0.08, 0.1]},
+ "fixed": {"pts.gain": 0},
+ "rest": {"duration": 1, "fixed": {"bar.gain": 0, "bar.wingbeat": -57.29578}}
+}

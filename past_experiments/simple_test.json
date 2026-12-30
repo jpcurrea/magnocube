@@ -1,0 +1,46 @@
+{
+ "name": "simple test",
+ "about": "A field of dots that revolves twice around the fly in 10 s, whatever the fly does.",
+ "duration": 10,
+ "far": 1.5,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "end_background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "record": false,
+ "stimuli": [
+  {
+   "name": "pts",
+   "kind": "points",
+   "num": 10000,
+   "extent": [
+    [
+     -20,
+     20
+    ],
+    [
+     -5,
+     5
+    ],
+    [
+     -5,
+     5
+    ]
+   ],
+   "size": 4,
+   "color": 1
+  }
+ ],
+ "fixed": {
+  "pts.gain": -1,
+  "pts.velocity": 72
+ }
+}

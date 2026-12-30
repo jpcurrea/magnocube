@@ -1,0 +1,28 @@
+pt_flow_series.json
+
+1. FILE
+   Describes old_6\pt_flow_series_exp.py (the only version).
+
+2. FRAME RATE AND TESTS
+   120 frames a second ("# 1 second per test", num_frames = 120).
+   Tests: 11 in the old script, 11 in the description, in the same order. Rest: 120 frames = 1 s.
+
+3. EXACT
+   - No camera: "devices": "rigid tether". Nothing is stored. The name is that of the file.
+   - The dots (line 10): 5000 white dots of size 4 (which holocore draws now) in a box
+     [[-20, 20], [-5, 5], [-5, 5]]. far 3. 1 s a test.
+   - The translation (line 23): window.inc_slip(velocity) for n.linspace(-.1, .1, 11). SIGNS as in
+     pt_flow: a positive number moves the viewpoint to the right, so "pts.slip" has the same numbers
+     with the same signs: -0.1 (to the left) up to 0.1 (to the right).
+   - The rest (lines 29-36): the bar steered by the wingbeat analyzer, "bar.wingbeat": -57.29578, as in
+     pt_flow.
+
+4. APPROXIMATE
+   - The flat bar as a cylinder, the background that the old script does not set, the units of the
+     old window: as in pt_flow.notes.txt.
+
+5. MISSING
+   - Nothing.
+
+6. BUGS (for the owner)
+   - None.

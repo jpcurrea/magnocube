@@ -1,0 +1,43 @@
+flow.json   (see also flow_old3.json and flow_old5.json: the flow_exp files are three different experiments)
+
+1. FILE
+   Describes cur_2\flow_exp.pyx, the experiment 'flow_control' for the magnetic tether (a .pyx, so the
+   scheduler did not load it).
+   old_3\flow_exp.py and old_7\flow_exp.py (the same file): another design, no camera, a rest steered by
+   the wingbeat analyzer, the view starting 45 degrees to the right: flow_old3.json.
+   old_5\flow_exp.py: as old_3, with a constant forward flight of 0.02 a frame: flow_old5.json.
+
+2. FRAME RATE AND TESTS
+   No frame rate is needed: the one test has no end (num_frames = n.inf, line 7).
+   Tests: 1 in the old script, 1 in the description. No rest.
+
+3. EXACT
+   - The dots (line 11): 10 000 white dots in a cube from -5 to 5, of size 4, which holocore draws now.
+   - The test has no end (line 7): "duration": "endless".
+   - far 5, background [0, 0, 0, 1], nothing stored ("record": false: the old script makes no data file
+     and stores no video).
+   - The gain. Line 52 gives the viewpoint the angle of 'fly_heading', which has gain -1 and start 0
+     (line 19), so that angle is 0 all the time and the view never turns with the fly: the dots and the
+     bar stay put in the arena. That is gain -1 for both, with "pts.anchor" and "bar.anchor": "arena":
+     they start from the angle 0 of the arena, as the old world does, and not from the heading of the
+     fly, so the bar is at the front of the arena.
+   - The arrow keys (lines 36-48): the device 'keys' with "turn": 2.864789 (0.05 radians a frame) and
+     "move": 0.05.
+
+4. APPROXIMATE
+   - The keys for thrust are 'shift ctrl up' and 'shift ctrl down' in the old script (lines 46-47); the
+     device 'keys' has them on 'ctrl up' and 'ctrl down'. Left and right call window.inc_ry (a turn
+     about the vertical of the world, lines 38-39) where the device calls inc_yaw (about the vertical of
+     the view): the same until the view is pitched or rolled.
+   - The bar (line 12, hc.stim.Bars with its defaults): a flat white rectangle 0.15 wide and 2 high at
+     0.8 in front. Written as a cylinder at dist 0.8 with a white bar of 10.7 degrees from -51.34 to
+     51.34 degrees of elevation, which looks the same from the middle but is curved, and does not look
+     the same once the keys move the viewpoint. Needs: a stimulus kind for a flat bar.
+
+5. MISSING
+   - Nothing else.
+
+6. BUGS (for the owner)
+   - magnocube's window.set_yaw adds its angle to the rotation on every frame instead of setting it. It
+     does no harm here only because the angle is always 0.
+   - The comment "2 seconds per test" (line 6) is from another script.

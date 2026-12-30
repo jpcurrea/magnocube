@@ -1,0 +1,17 @@
+gain.json
+1. FILE: old_6/gain_exp.pyx (the only one; .pyx: the scheduler does not load it). microsaccade_exp.pyx is an older form of it, with its own description.
+2. FRAME RATE: 120 (line 27: DURATION * 120 # 120 fps). TESTS: old 22 (11 gains x dark, light), description 22, same order (11 groups, one for each gain, because choose is the outermost loop of a group).
+3. EXACT: two clouds of 5000 dots in the box (-20, 20), (-5, 5), (-5, 5), size 4, black and white; black background; far 3; 3 s; the 11 gains; still for 1.5 s, then a sine of 30 degrees; the rest: 180 frames = 1.5 s with the dark cloud standing still in the arena (see BUGS).
+   Assumed: line 87 (hc.window.set_yaw with tracker.get_virtual_heading) turns the whole view with the motion gain of the test, and line 88 (stim.set_ry with orientations) adds the swing: together the motion of the cloud with that gain and that wave. Assumed: set_ry took degrees then (August 2022; grating_sf_tuning of that month gives it -90 to 90, and line 91 turns the array into radians for the data). In the rest, set_heading_gain(0, yaw) freezes the view: gain -1.
+4. APPROXIMATE: none.
+5. MISSING:
+   - line 57: tracker.add_exp_attr('male', hc.camera.male), the sex of the fly from the camera window: holocore's camera has no male. An experiment has a key for more things to store now ("keep": {"male": true}), but the value is not in the script: it was read from the camera window when the experiment started. So it is left out; put it in by hand where the sex of the flies is known.
+6. BUGS:
+   - lines 31-33: ts = linspace(0, DURATION, num_frames / 2) spans 3 s in 1.5 s of frames: the sine of "freq = .5 Hz" is 1.006 Hz as computed (1.5 rounds, not 0.75). Description: 0.5 Hz. Change frequency to 1 for the array as computed.
+   - line 44: the background is black, so the dark cloud (color 0) cannot be seen: 11 of the 22 tests show nothing. Line 4 of the docstring says background .5, as microsaccade_exp.pyx has. Description: black, as written; "background": [0.5, 0.5, 0.5, 1] for what the docstring says.
+   - lines 95-108: a rest is added inside the loops, 22 of them; the scheduler only ever uses the first (exp.rest[0]), the one with the dark cloud. So every rest shows the dark cloud, unseen on black. Description: that. If each rest was meant to show the cloud of its test: a description has one rest that is the same throughout. build.py: let the rest name a choice of the tests, for the stimulus that the test before it showed.
+   - line 84: an empty list [] among the starts.
+
+NAMES
+   - The light bar of the old script (stim_light) is the stimulus "bright" here: "light" is a key of a test
+     (the reference light), so a stimulus cannot have that name.

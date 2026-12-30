@@ -1,0 +1,270 @@
+{
+ "name": "contrast grating",
+ "about": "A grating straight ahead (25 degrees a cycle, 10 Hz) at 10 contrasts from 0 to 1, drifting to either side. Between the tests the fly steers a bar with its wingbeats.",
+ "devices": {
+  "preset": "rigid tether",
+  "wingbeat": {
+   "scale": -0.1
+  },
+  "light": {
+   "mode": "number"
+  }
+ },
+ "duration": 2.75,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "record": false,
+ "stimuli": [
+  {
+   "name": "grating_c0_right",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.0,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c0_left",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.0,
+   "orientation": 180,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c1_right",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.1111111111111111,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c1_left",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.1111111111111111,
+   "orientation": 180,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c2_right",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.2222222222222222,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c2_left",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.2222222222222222,
+   "orientation": 180,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c3_right",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.3333333333333333,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c3_left",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.3333333333333333,
+   "orientation": 180,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c4_right",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.4444444444444444,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c4_left",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.4444444444444444,
+   "orientation": 180,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c5_right",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.5555555555555556,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c5_left",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.5555555555555556,
+   "orientation": 180,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c6_right",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.6666666666666666,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c6_left",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.6666666666666666,
+   "orientation": 180,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c7_right",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.7777777777777778,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c7_left",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.7777777777777778,
+   "orientation": 180,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c8_right",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.8888888888888888,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c8_left",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 0.8888888888888888,
+   "orientation": 180,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c9_right",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 1.0,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_c9_left",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 10,
+   "contrast": 1.0,
+   "orientation": 180,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "rbar",
+   "kind": "cylinder",
+   "bottom": -45,
+   "top": 45,
+   "pattern": {
+    "kind": "bar",
+    "width": 5.72,
+    "value": 255,
+    "length": 1440
+   }
+  }
+ ],
+ "choose": {
+  "grating": [
+   "grating_c0_right",
+   "grating_c0_left",
+   "grating_c1_right",
+   "grating_c1_left",
+   "grating_c2_right",
+   "grating_c2_left",
+   "grating_c3_right",
+   "grating_c3_left",
+   "grating_c4_right",
+   "grating_c4_left",
+   "grating_c5_right",
+   "grating_c5_left",
+   "grating_c6_right",
+   "grating_c6_left",
+   "grating_c7_right",
+   "grating_c7_left",
+   "grating_c8_right",
+   "grating_c8_left",
+   "grating_c9_right",
+   "grating_c9_left"
+  ]
+ },
+ "fixed": {
+  "grating.gain": 0
+ },
+ "rest": {
+  "duration": 1.6667,
+  "fixed": {
+   "rbar.gain": 0,
+   "rbar.wingbeat": 1
+  }
+ }
+}

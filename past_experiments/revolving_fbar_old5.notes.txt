@@ -1,0 +1,21 @@
+revolving_fbar_old5  <-  old_5/revolving_fbar_exp.py
+
+1. FILE: old_5/revolving_fbar_exp.py, the older design. The newest (cur_2, the same as both files of old_3) is
+   revolving_fbar.json. The old experiment is called "revolving fbar" in both; this description has " old5"
+   added to its name.
+2. FRAME RATE: hc.scheduler.freq, 120 assumed; lengths in seconds, velocities in radians a second.
+   TESTS: old 12, description 12 (2 background gains x 3 background velocities x 1 start x 2 bar velocities),
+   same order (lines 168-208).
+3. EXACT: the background (512 random stripes, radius 2) and the bar (a 30 degree window onto its sequence, middle
+   at 90 degrees, radius 1), both from -36 to 36 degrees of elevation (-.2 pi to .2 pi, lines 59-64); background
+   gain -1 or 0, set at the start of every test (line 179), with a velocity of -135, 0 or 135 deg/s (lines 134,
+   173, 183); the bar starts at 180 degrees (line 138) and revolves at -180 or 180 deg/s; 10 s; far 5; no rest.
+   Bookkeeping that every description changes and that is not counted below: build stores its own keys for a test (<stimulus>_gain, _velocity, _orientation ...) and not the old ones, and each stimulus has a virtual object of its own name.
+4. APPROXIMATE:
+   - "order": 1 for the bar is not in the old script (see the notes of revolving_fbar).
+5. MISSING: nothing.
+6. BUGS:
+   - the gain of the bar. The virtual object is made with -1 (line 46), set to 0 once when the experiment starts
+     (line 150), and the line that would set it in each test is commented out (line 181, "test: do we need to
+     set the motion parameters again for the bar??"). So the bar was in open loop in every test, and that is
+     what the description says (bar.gain 0; the stored 'bar_gain' is 0 too).

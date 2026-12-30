@@ -2,6 +2,8 @@
 import pyglet
 from pyglet.gl import *
 from pyglet.window import key
+from pyglet.graphics.shader import Shader, ShaderProgram
+from pyglet.math import Mat4
 
 import numpy as np
 
@@ -102,6 +104,210 @@ def dict_key(key):
         key = (key[0], sum(key[1:]))  # if so, add them together
     return tuple(key)  # in case we passed a list, change it to an immutable tuple
 
+graph_vertex_source = """#version 330 core
+in vec2 position;
+in vec4 colors;
+
+out vec4 vertex_colors;
+
+uniform mat4 projection;
+
+void main() {
+    gl_Position = projection * vec4(position, 0.0, 1.0);
+    vertex_colors = colors;
+}
+"""
+
+graph_fragment_source = """#version 330 core
+in vec4 vertex_colors;
+out vec4 final_color;
+
+void main() {
+    final_color = vertex_colors;
+}
+"""
+
+
+class Line_Group(pyglet.graphics.Group):
+    """Group for the line of a graph, drawn in window pixel
+    coordinates with its own small shader program"""
+
+    def __init__(self, window, program, order=1):
+        super().__init__(order=order)
+        self.window = window
+        self.program = program
+
+    def set_state(self):
+        self.program.use()
+        self.program['projection'] = Mat4.orthogonal_projection(
+            0, self.window.width, 0, self.window.height, -1, 1)
+
+    def unset_state(self):
+        self.program.stop()
+
+    def __hash__(self):
+        return hash(id(self))
+
+    def __eq__(self, other):
+        return id(self) == id(other)
+
+
+class Line_Graph:
+    """A line graph object with up to 1000 x and y values that can be re-drawn.
+
+    It draws into a panel of the window it is given, by default the
+    lower right of the window, below and to the right of the buttons.
+    Call update with new x or y values to redraw the line, or
+    add_point to scroll it along with one new y value. If it has a
+    source, a function that returns the newest y value, the control
+    window calls it each time it draws.
+
+    y_range fixes the limits of the y axis, otherwise they follow the
+    data. For angles that wrap around, wrap is the size of the cycle
+    (360 for degrees), and the jumps from one end to the other are
+    not drawn. Nans leave gaps in the line.
+
+    """
+
+    def __init__(self, window, x_values=None, y_values=None, color=None,
+                 name='', bounds=None, y_range=None, wrap=None, source=None,
+                 num_points=1000):
+        self.window = window
+        self.name = name
+        self.num_points = num_points
+        if x_values is None:
+            self.x_values = np.arange(1, self.num_points + 1)
+        else:
+            self.x_values = np.array(x_values)
+        if y_values is None:
+            # nothing to draw until there are values
+            self.y_values = np.full(self.num_points, np.nan)
+        else:
+            self.y_values = np.array(y_values, dtype=float)
+        self.color = list(color) if color is not None else [255, 255, 255, 255]
+        self.y_range = y_range
+        self.wrap = wrap
+        self.source = source
+
+        self.window.switch_to()
+
+        # the panel, by default the lower right of the window
+        if bounds is None:
+            pad = getattr(self.window, 'button_pad', 5)
+            left = self.window.width // 3 + pad
+            bottom = pad
+            width = self.window.width - left - pad
+            height = self.window.height // 2 - 2 * pad
+            bounds = left, bottom, width, height
+        self.bounds = bounds
+        left, bottom, width, height = self.bounds
+        self.rect = pyglet.shapes.Rectangle(left, bottom, width, height, [32, 32, 32, 255],
+                                            batch=self.window.batch)
+        # the part of the panel for the line, leaving room for labels
+        self.plot_bounds = left + 50, bottom + 8, width - 58, height - 34
+        self.name_label = pyglet.text.Label(self.name, left + 8, bottom + height - 6,
+                                            anchor_x='left', anchor_y='top',
+                                            font_size=12, batch=self.window.batch)
+        self.top_label = pyglet.text.Label('', left + 46, self.plot_bounds[1] + self.plot_bounds[3],
+                                           anchor_x='right', anchor_y='top',
+                                           font_size=9, batch=self.window.batch)
+        self.bottom_label = pyglet.text.Label('', left + 46, self.plot_bounds[1],
+                                              anchor_x='right', anchor_y='bottom',
+                                              font_size=9, batch=self.window.batch)
+        self.value_label = pyglet.text.Label('', left + width - 8, bottom + height - 6,
+                                             anchor_x='right', anchor_y='top',
+                                             font_size=12, batch=self.window.batch)
+
+        # Create a vertex list for the line. Each segment gets its own
+        # two vertices (GL_LINES), so single segments can be left out.
+        self.vert_shader = Shader(graph_vertex_source, 'vertex')
+        self.frag_shader = Shader(graph_fragment_source, 'fragment')
+        self.program = ShaderProgram(self.vert_shader, self.frag_shader)
+        self.group = Line_Group(self.window, self.program)
+        self.num_segments = self.num_points - 1
+        self.vertex_list = self.program.vertex_list(
+            2 * self.num_segments, pyglet.gl.GL_LINES,
+            batch=self.window.batch, group=self.group,
+            position=('f', self._get_vertex_data()),
+            colors=('Bn', self.color * (2 * self.num_segments))
+        )
+
+    def _get_limits(self):
+        """The limits of the y axis, fixed or from the data"""
+        if self.y_range is not None:
+            return self.y_range
+        finite = self.y_values[np.isfinite(self.y_values)]
+        if len(finite) == 0:
+            return 0., 1.
+        y_min, y_max = finite.min(), finite.max()
+        if y_min == y_max:
+            y_min, y_max = y_min - .5, y_max + .5
+        return y_min, y_max
+
+    def _get_vertex_data(self):
+        """The window coordinates of both ends of each line segment,
+        as x0, y0, x1, y1 for each segment in turn"""
+        left, bottom, width, height = self.plot_bounds
+        num = self.num_points
+        xs = np.asarray(self.x_values, dtype=float)[-num:]
+        ys = np.asarray(self.y_values, dtype=float)[-num:]
+        # pad on the left if there are too few values
+        if len(ys) < num:
+            ys = np.append(np.repeat(np.nan, num - len(ys)), ys)
+        if len(xs) != num:
+            xs = np.arange(1, num + 1)
+        x_min, x_max = np.nanmin(xs), np.nanmax(xs)
+        if not x_max > x_min:
+            x_min, x_max = x_min - .5, x_min + .5
+        y_min, y_max = self._get_limits()
+        self.limits = y_min, y_max
+        px = left + (xs - x_min) / (x_max - x_min) * width
+        with np.errstate(invalid='ignore'):
+            py = bottom + (np.clip(ys, y_min, y_max) - y_min) / (y_max - y_min) * height
+        # leave out the segments with a nan or a wrap around jump
+        hide = np.isnan(py[:-1]) | np.isnan(py[1:])
+        if self.wrap is not None:
+            with np.errstate(invalid='ignore'):
+                hide |= np.abs(np.diff(ys)) > self.wrap / 2.
+        px, py = np.nan_to_num(px), np.nan_to_num(py)
+        data = np.empty((num - 1, 4), dtype='float32')
+        data[:, 0], data[:, 1] = px[:-1], py[:-1]
+        data[:, 2], data[:, 3] = px[1:], py[1:]
+        data[hide, 2:] = data[hide, :2]  # a segment of no length draws nothing
+        return data.flatten()
+
+    def update(self, x_values=None, y_values=None):
+        """Update the line graph's data."""
+        if x_values is not None:
+            self.x_values = np.array(x_values)
+        if y_values is not None:
+            self.y_values = np.array(y_values, dtype=float)
+        # Update vertex data
+        self.vertex_list.position[:] = self._get_vertex_data()
+        # and the labels
+        y_min, y_max = self.limits
+        self.top_label.text = f'{y_max:.4g}'
+        self.bottom_label.text = f'{y_min:.4g}'
+        last = self.y_values[-1] if len(self.y_values) else np.nan
+        self.value_label.text = '' if np.isnan(last) else f'{last:.1f}'
+
+    def add_point(self, y_value):
+        """Scroll the line to the left and add one y value at the right."""
+        if y_value is None:
+            y_value = np.nan
+        self.y_values = np.append(self.y_values[-(self.num_points - 1):], y_value)
+        self.update()
+
+    def refresh(self):
+        """Get the newest y value from the source, if there is one."""
+        if self.source is not None:
+            self.add_point(self.source())
+
+    def draw(self):
+        """Draw the line graph."""
+        # Drawing is handled by the batch, so nothing needed here
+        pass
+
 
 class Button:
     """Make a button for the window that can return whether a click
@@ -195,6 +401,7 @@ class Control_Window(pyglet.window.Window):
         self.activate()  # give keyboard focus
 
         self.button_list = []
+        self.line_graphs = []
 
         # items on the experiment menu, shortcuts are number keys
         # each item [name, vertex_list]
@@ -202,7 +409,6 @@ class Control_Window(pyglet.window.Window):
         self.mwidth = 400
         self.mheight = 40
         self.button_pad = 5
-
 
 
     def start(self):
@@ -228,6 +434,26 @@ class Control_Window(pyglet.window.Window):
             sc = ''
 
         self.button_list.append(button)
+
+
+    def add_line_graph(self, name, window=None, x_values=None, y_values=None, color=None,
+                       **kwargs):
+        """Add a line graph to the control window.
+
+        :param name: Name of the line graph
+        :param window: Window to draw the graph in, this control window by default
+        :param x_values: X values for the graph
+        :param y_values: Y values for the graph
+        :param color: Color of the line graph
+        :param kwargs: bounds, y_range, wrap, source or num_points for the Line_Graph
+        """
+        if color is None:
+            color = [255, 255, 255, 255]
+        if window is None:
+            window = self
+        line_graph = Line_Graph(window, x_values, y_values, color, name=name, **kwargs)
+        self.line_graphs.append(line_graph)
+        return line_graph
 
 
     def on_mouse_press(self, x, y, button_code, modifiers, **kwargs):
@@ -322,6 +548,11 @@ class Control_Window(pyglet.window.Window):
 
 
     def on_draw(self):
+        # get the newest value for any graph that follows a source
+        for line_graph in self.line_graphs:
+            if line_graph.window is self:
+                line_graph.refresh()
+
         self.clear()
         self.batch.draw()
 

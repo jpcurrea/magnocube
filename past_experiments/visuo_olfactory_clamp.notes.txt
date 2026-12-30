@@ -1,0 +1,56 @@
+visuo_olfactory_clamp.json
+
+1. FILE
+   Describes cur_2\visuo_olfactory_clamp_exp.py. old_4\visuo_olfactory_clamp_exp.pyx is the same file.
+   old_4\visuo_olfactory_clamp_exp.py: the same experiment with the odor broken: line 155 has
+   set_channel(0, True) and line 211 has "start = [[hc.multiplexer.set_channels, 1, True]] + start", a
+   name (start) that does not exist, so it fails to load when there is a multiplexer.
+   Its experiment is called 'olfactory_clamp_exp'.
+
+2. FRAME RATE AND TESTS
+   120 frames a second: the odor starts at frame "5 * 120" (line 168); the lengths are DURATION * freq.
+   Tests: 4 in the old script (one for each background, line 182), 4 in the description, in the same
+   order: natural, bar, grating, uniform. 25 s each. Rest: 5 s.
+
+3. EXACT
+   - The odor (lines 163-170, 211-212): air (channel 0) for the first 5 s, the odor (channel 1) from
+     then to the end of the test, air after: "odor": [5, 25].
+   - The clamp (lines 173-178, 197): gain -1 for 15 s, then gain 0, carrying on from where the cylinder
+     is. A trigger of the kind "after" with "seconds": 15 that sets the gain to 0. The background of a
+     test is a choice ("choose": {"bg": ["natural", "bar", "grating", "uniform"]}) and the rule sets
+     the gain of that choice: "set": {"bg.gain": 0}. Only the cylinder of the test is in the test.
+   - The start angle. The old script starts each background at a random angle of the arena (lines 184
+     and 187: the random number is the start_angle of the virtual object): "bg.start": "random" with
+     "bg.anchor": "arena", an angle from 0 to 360 of the arena that is drawn for each test when the
+     script is loaded, as in the old script, and stored with the test.
+   - The uniform cylinder (128), the bar (30 degrees, black, on 134) and the grating (period 60, black
+     and 248, "phase": 30 so that the dark half comes first as in line 114). 134 and 248 are what lines
+     105 and 117 work out from the mean of the natural image (123.56); they are numbers here because a
+     description has no formula. The bar is 85 columns of 1024 here and 86 in the old script; the
+     grating differs in 6 columns of 1024 (the old angles are linspace(0, 2 pi, 1024), end included).
+   - The rest (lines 216-241): 1000 dots of size 4 (which holocore draws now) in a cube from -5 to 5,
+     gain -1, revolving up to 720 degrees in 4 s and back: "pts.angles" has the old series of
+     headings, np.linspace(0, 4 pi, 480) and the same backwards, in degrees (checked: the same within
+     2e-15 radians; the wave sweep that stood here before was up to 1.5 degrees off).
+   - far 3, background [0, 0, 0, 1], the data and the video are stored.
+
+4. APPROXIMATE
+   - The picture: as in odor_test.notes.txt (the first .jpg of experiments/natural_images in the order
+     of the names, "index": 0, brought to 1024 columns with "length": "power of 2").
+   - Before the first test every valve is closed in the old script; build opens the air.
+
+5. MISSING
+   - The stored 'bg' (the name of the background). build stores for every test which cylinder it
+     shows (natural_shown, bar_shown, grating_shown, uniform_shown) and not its name. A test can have
+     "data" of its own now, but an entry of it cannot follow a choice: "data": {"bg": "bg"} stores the
+     word 'bg' in all four tests (tried). To store the old 'bg' the four tests would have to be four
+     groups, each with its cylinder named, "data": {"bg": "natural"} and a "when" of its own; the
+     one group with a choice is kept here.
+
+6. BUGS (for the owner)
+   - other_val of the grating is 248.08 with this image; a slightly lighter image would pass 255 and
+     wrap around in astype('uint8') (line 118). The uniform cylinder is 128 whatever the image is.
+   - signal.resample overshoots below 0, and astype('uint8') wraps that to nearly white (line 89).
+   - 'start_test' is getattr(tracker, 'start_time') (line 206): the time when the script was loaded,
+     not when the test started.
+   - The docstring is that of the revolving bar experiment.

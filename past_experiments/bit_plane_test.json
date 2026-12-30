@@ -1,0 +1,187 @@
+{
+ "name": "bit_plane_test",
+ "about": "Bit-plane diagnostic for the 5-bit DLP encoding: flat full-field gray levels (level / 31) that light single green bit planes, 3 s each. Read the wall or the photodiode.",
+ "duration": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "end_background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "record": false,
+ "devices": "display only",
+ "stimuli": [],
+ "tests": [
+  {
+   "about": "level 0: black",
+   "fixed": {
+    "background": [
+     0.0,
+     0.0,
+     0.0,
+     1
+    ],
+    "data": {
+     "level": 0,
+     "note": "black"
+    }
+   }
+  },
+  {
+   "about": "level 1: G1 only",
+   "fixed": {
+    "background": [
+     0.03225806451612903,
+     0.03225806451612903,
+     0.03225806451612903,
+     1
+    ],
+    "data": {
+     "level": 1,
+     "note": "G1 only"
+    }
+   }
+  },
+  {
+   "about": "level 2: G2 only",
+   "fixed": {
+    "background": [
+     0.06451612903225806,
+     0.06451612903225806,
+     0.06451612903225806,
+     1
+    ],
+    "data": {
+     "level": 2,
+     "note": "G2 only"
+    }
+   }
+  },
+  {
+   "about": "level 4: G3 only",
+   "fixed": {
+    "background": [
+     0.12903225806451613,
+     0.12903225806451613,
+     0.12903225806451613,
+     1
+    ],
+    "data": {
+     "level": 4,
+     "note": "G3 only"
+    }
+   }
+  },
+  {
+   "about": "level 8: G4 only",
+   "fixed": {
+    "background": [
+     0.25806451612903225,
+     0.25806451612903225,
+     0.25806451612903225,
+     1
+    ],
+    "data": {
+     "level": 8,
+     "note": "G4 only"
+    }
+   }
+  },
+  {
+   "about": "level 16: G5 only",
+   "fixed": {
+    "background": [
+     0.5161290322580645,
+     0.5161290322580645,
+     0.5161290322580645,
+     1
+    ],
+    "data": {
+     "level": 16,
+     "note": "G5 only"
+    }
+   }
+  },
+  {
+   "about": "level 15: G1+G2+G3+G4 (compare with next)",
+   "fixed": {
+    "background": [
+     0.4838709677419355,
+     0.4838709677419355,
+     0.4838709677419355,
+     1
+    ],
+    "data": {
+     "level": 15,
+     "note": "G1+G2+G3+G4 (compare with next)"
+    }
+   }
+  },
+  {
+   "about": "level 16: G5 only -> should be slightly BRIGHTER than 15",
+   "fixed": {
+    "background": [
+     0.5161290322580645,
+     0.5161290322580645,
+     0.5161290322580645,
+     1
+    ],
+    "data": {
+     "level": 16,
+     "note": "G5 only  -> should be slightly BRIGHTER than 15"
+    }
+   }
+  },
+  {
+   "about": "level 7: G1+G2+G3 (compare with next)",
+   "fixed": {
+    "background": [
+     0.22580645161290322,
+     0.22580645161290322,
+     0.22580645161290322,
+     1
+    ],
+    "data": {
+     "level": 7,
+     "note": "G1+G2+G3 (compare with next)"
+    }
+   }
+  },
+  {
+   "about": "level 8: G4 only -> should be slightly BRIGHTER than 7",
+   "fixed": {
+    "background": [
+     0.25806451612903225,
+     0.25806451612903225,
+     0.25806451612903225,
+     1
+    ],
+    "data": {
+     "level": 8,
+     "note": "G4 only  -> should be slightly BRIGHTER than 7"
+    }
+   }
+  },
+  {
+   "about": "level 31: white (all planes)",
+   "fixed": {
+    "background": [
+     1.0,
+     1.0,
+     1.0,
+     1
+    ],
+    "data": {
+     "level": 31,
+     "note": "white (all planes)"
+    }
+   }
+  }
+ ]
+}

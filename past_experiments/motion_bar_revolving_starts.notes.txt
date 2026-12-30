@@ -1,0 +1,11 @@
+motion_bar_revolving_starts.json
+1. FILE: old_6/motion_bar_revolving_starts_exp.py (the only one).
+2. FRAME RATE: 120 (line 37). TESTS: old 144 (2 gains of the background x 3 velocities of it x 12 starts x 2 velocities of the bar), description 144, same order.
+3. EXACT: bg: 128 random stripes, white on black (all three colours, line 77), radius 2, from -36 to 36; bar: columns 26 to 37 of 128 (33.75 degrees, its middle at 90), a piece of the m-sequence of bg picked at random, in the blue only (line 106), opaque, radius 1; the bar in open loop at -180 or 180 deg/s from the starts 0 to 330 by 30; bg with gain -1 or 0 at -135, 0 or 135 deg/s; 10 s; black background; far 3.
+4. APPROXIMATE: none.
+5. MISSING: none.
+6. BUGS:
+   - the bar is blue where the background is white (line 106 against line 77), so it differs from the background in colour and brightness too, not by its motion alone. Kept as written; take "color" out of the bar for one that is defined by motion alone.
+   - docstring lines 5-8 and the comment of lines 135-136 (3 s, 4 starts, 7 velocities, the bar still for 1 s) do not fit the code: 10 s (line 30), 12 starts, the bar moves from the first frame.
+   - lines 93-96 (mseq2) and 110-126 (a triangle wave) are made and not used.
+   - lines 145, 176: the gain of the bar is set once, when the experiment starts, and its start angle is not renewed in each test. With gain 0 the start angle drops out, so nothing changes.

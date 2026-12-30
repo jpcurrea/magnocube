@@ -1,0 +1,14 @@
+{
+ "name": "thrust_speed_tuning",
+ "about": "Thrust speed tuning in a layer of dots, with the yaw closed (-1) or open (0). This is what the old script evidently means; what its code showed differs (see the notes).",
+ "duration": 5,
+ "far": 5,
+ "background": [0, 0, 0, 1],
+ "end_background": [0, 0, 0, 1],
+ "stimuli": [
+  {"name": "pts", "kind": "points", "num": 5000000,
+   "extent": [[-1581.1388, 1581.1388], [-5, 5], [-1581.1388, 1581.1388]], "size": 5, "color": 1}
+ ],
+ "vary": {"pts.thrust": [0.5, 0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3, -0.4, -0.5],
+          "pts.gain": [-1, 0]}
+}

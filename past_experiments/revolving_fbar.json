@@ -1,0 +1,45 @@
+{
+ "name": "revolving fbar",
+ "about": "A motion defined bar (a 30 degree window onto a piece of the background's own random stripes) that revolves on a background of random stripes, each in closed or in open loop.",
+ "duration": 10,
+ "far": 5,
+ "stimuli": [
+  {
+   "name": "bg",
+   "kind": "cylinder",
+   "dist": 2,
+   "pattern": {
+    "kind": "random_stripes",
+    "length": 512
+   }
+  },
+  {
+   "name": "bar",
+   "kind": "cylinder",
+   "order": 1,
+   "pattern": {
+    "kind": "window",
+    "of": "bg",
+    "width": 30,
+    "center": 90
+   }
+  }
+ ],
+ "vary": {
+  "bg.gain": [
+   -1,
+   0
+  ],
+  "bar.gain": [
+   -1,
+   0
+  ],
+  "bar.velocity": [
+   -180,
+   180
+  ]
+ },
+ "fixed": {
+  "bar.start": 180
+ }
+}

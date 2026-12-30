@@ -1,0 +1,35 @@
+pt_flow.json
+
+1. FILE
+   Describes old_6\pt_flow_exp.py (the only version).
+
+2. FRAME RATE AND TESTS
+   120 frames a second ("# 2 seconds per test", num_frames = 240).
+   Tests: 2 in the old script, 2 in the description, in the same order. Rest: 120 frames = 1 s.
+
+3. EXACT
+   - No camera: the old holocube with the fly glued to a pin. "devices": "rigid tether". Nothing is
+     stored ("record": false). The name is that of the file (add_exp(name=None)).
+   - The dots (line 9): 5000 white dots of size 4 (which holocore draws now) in a cube from -5 to 5.
+     far 3. 2 s a test.
+   - The translation (lines 18 and 24). SIGNS: this script moves the viewpoint, window.inc_slip(0.01),
+     which is 0.01 a frame along +x of the view: to the right. "slip" is how far the fly moves to its
+     right, so "pts.slip": 0.01 and then -0.01, with the signs kept (build.travel(slip=0.01) is the step
+     [-0.01, 0, 0]: the dots slide to the left). Open loop: nothing steers during a test.
+   - The rest (lines 28-35): the bar alone, steered by the wingbeat analyzer: window.inc_yaw(lmr) on
+     every frame turns the viewpoint lmr radians to the left, which is the bar going lmr radians to the
+     right: "bar.wingbeat": -57.29578 (degrees to the left for each unit of lmr). The scale of lmr is
+     0.01 in both.
+
+4. APPROXIMATE
+   - The bar (line 29, hc.stim.Bars): flat, white, 0.15 wide, 2 high, at 0.8 in front. Here a cylinder
+     at dist 0.8 with a white bar of 10.7 degrees, from -51.34 to 51.34 degrees of elevation: the same
+     seen from the middle. Needs: a stimulus kind for a flat bar, if the difference matters.
+   - The background: the old script does not set one; build sets its own (black) at the start.
+   - The units of the old window are taken to be radians (see flow_old3.notes.txt).
+
+5. MISSING
+   - Nothing.
+
+6. BUGS (for the owner)
+   - None.

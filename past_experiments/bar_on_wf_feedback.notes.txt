@@ -1,0 +1,13 @@
+bar_on_wf_feedback.json
+1. FILE: old_4/bar_on_wf_feedback_exp.py. old_6/bar_on_wf_feedback_exp.py: the same text.
+   bar_on_wf_feedback_exp.py~ (old_4 and old_6, the same text as each other): line 161 has hc.camera.set_ring_params where the .py has hc.camera.import_config, and it lacks the commented line 167. The same experiment.
+   bg_contrast_on_bar_tracking_exp.pyx is that backup again with another docstring (see its own notes).
+2. FRAME RATE: 120 (line 37, DURATION * hc.scheduler.freq: 720 frames). TESTS: old 56 (7 background gains x 8 starts), description 56, same order.
+3. EXACT: bg: 128 random stripes (an m-sequence picked at random, the first column dark) in the blue only, radius 2, from -36 to 36 degrees (-.2 pi to .2 pi); bar: opaque black, columns 26 to 37 of 128 (33.75 degrees wide, its middle at 90), radius 1, in front; the bar in open loop (gain 0); the 7 gains of bg; the 8 starts; still for 2 s; black background, far 3, 6 s.
+4. APPROXIMATE:
+   - the place of the bar is written center 88.59375, width 33.75 to get columns 26 to 37: build.bar counts a column by its left edge and takes both ends in, so center 90 gives 13 columns (26 to 38). What is drawn is exact (its middle is at 90). build.py: count a column by its middle; then width 33.75, center 90 is exact.
+5. MISSING: nothing that the fly sees. The data folder: old "WF feedback OL dark bar" (line 29), counted from the folder that the program is started in; build makes one from the name, in the data folder of the rig. An experiment has a key "folder" now ("folder": "WF feedback OL dark bar" would be the old place); it is left out, so that the data go where the data of the rig go. The old attribute bar_vals is a piece of the m-sequence that is not drawn (line 100 is commented out).
+6. BUGS:
+   - line 124: starting_oris = (pi / 2) * arange(8) is 0 to 630 degrees: the 4 cardinal directions, each twice (line 123, commented out, had pi/4: 8 directions). Kept as written: 8 starts.
+   - lines 116, 119: ts = linspace(0, 6, 720) takes the end point in, so the triangle ran at 2 * 720/719 = 2.003 Hz. Description: 2 Hz, which it means (the two differ by 0.67 degrees at most, at the end of the test).
+   - docstring lines 1-8: white noise, an m-sequence for 4 s, a blur: the code has a triangle wave and no blur.

@@ -1,0 +1,44 @@
+optic_flow_velocity_tuning.json
+
+1. FILE
+   Describes cur_2\optic_flow_velocity_tuning_exp.py.
+   old_3\optic_flow_velocity_tuning_exp.py: the same experiment with other numbers: no crosshair
+   (CROSSHAIR = False), tests of 10 s (1200 frames), and all 9 speeds (-.4 ... 0 ... .4) at both gains,
+   so 18 tests.
+
+2. FRAME RATE AND TESTS
+   120 frames a second ("NUM_FRAMES = 60*20  # should be about 10 seconds", then / 5 = 240 frames = 2 s).
+   Tests: 8 in the old script, 8 in the description, in the same order (gain 0 then -1, and within each
+   the speeds -.4, -.2, -.1, -.05). No rest: the add_rest of the old script is commented out (line 154).
+
+3. EXACT
+   - The layer of dots (line 36): 5 000 000 dots, white, in a box 1581.14 wide and long and 5 high:
+     extent [[-790.5694, 790.5694], [-2.5, 2.5], [-790.5694, 790.5694]] (size = sqrt(5e6 / (2 * 5 * 0.2))).
+     Each dot is 5 pixels wide (pt_size=5, line 36: "size": 5), which holocore draws now.
+   - The translation (line 101, add_motion(None, trans_speed)). SIGNS: a scalar speed s is the step
+     [0, 0, s] of the old add_motion, z positive = the dots slide back past the fly = forward flight. So
+     thrust = s, with the sign kept: -0.4, -0.2, -0.1, -0.05 are all BACKWARD flight. build.travel(thrust=s)
+     gives the same step [0, 0, s] (checked). relative is the default (true) in both: the fly steers.
+   - pts.gain 0 and -1 are the rot_gain of the old script (set_motion_parameters, line 99).
+   - far 5, background [0, 0, 0, 0], 2 s a test.
+   - The crosshair (lines 43-60): a cylinder at dist 4 with gain 0, a white vertical line on nothing.
+     The bar pattern (width 6, center -1.40625, length 256) draws exactly the columns 0, 1, 253, 254, 255
+     of 256 that lines 48-49 fill (checked).
+
+4. APPROXIMATE
+   - The crosshair is on for the whole experiment in the old script (exp_starts, line 84). Here it shows
+     in every test, which is the same as long as there is no rest.
+
+5. MISSING
+   - The two ticks of the crosshair (lines 51-52): a white mark one row high in the bottom and the top
+     row of the picture, columns 125-130 (azimuth 176 to 183 degrees, behind the fly). A pattern of a
+     description has one value for each column, so rows cannot be said. Needs: a pattern kind with rows,
+     or a kind "crosshair"; of little weight.
+   - The names of the stored data: the old file has rot_gain, thrust_speed, relative_translation and
+     pts_position; build stores pts_gain, pts_thrust and pts_position.
+
+6. BUGS (for the owner)
+   - Line 96 keeps only the negative speeds (speeds[speeds < 0]), so this version never shows forward
+     flight nor the speed 0. Whether that was meant (after the doubts noted in
+     troubleshoot_position_update.py) I cannot tell; the description keeps it as it is.
+   - NUM_FRAMES /= 5 (line 17) makes the number of frames a float (240.0).

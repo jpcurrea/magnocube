@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>holocube stimulus</title>
+<!-- the whole screen, with no zooming, also when it is opened from the home screen of a phone -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; }
+  canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; display: block; }
+  #status { position: fixed; left: 8px; top: 8px; margin: 0; padding: 6px 8px; color: #9c9;
+            background: rgba(0, 0, 0, .6); font: 12px/1.4 monospace; white-space: pre; pointer-events: none; }
+  #full { position: fixed; right: 8px; top: 8px; padding: 10px 14px; font: 14px sans-serif;
+          color: #ddd; background: #333; border: 1px solid #666; border-radius: 4px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<pre id="status">connecting</pre>
+<button id="full">full screen</button>
+<script src="stim.js"></script>
+</body>
+</html>

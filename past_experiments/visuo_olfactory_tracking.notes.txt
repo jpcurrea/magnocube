@@ -1,0 +1,60 @@
+visuo_olfactory_tracking.json
+
+1. FILE
+   Describes old_3\visuo_olfactory_tracking_exp.py (the only version). Its experiment is called
+   'visuo_olfactory_tracking_exp'.
+
+2. FRAME RATE AND TESTS
+   60 frames a second, as the script says: num_frames = DURATION * 60 with DURATION = 30 seconds (lines
+   49 and 56), and its docstring has 15 s and then 15 s. At 120 frames a second the same 1800 frames
+   would be 15 s with the change after 7.5 s.
+   Tests: 4 in the old script (odor off and on, each with the mask off and on, lines 147-148), 4 in the
+   description, in the same order. 30 s each. Rest: 3 s.
+
+3. EXACT
+   - The grating (lines 82-92): period 30 degrees, white first and then black, at dist 2 (it differs
+     from the old one in 10 columns of 1024). It is never turned, so it stays put in the arena: gain -1,
+     with "grating.anchor": "arena": it is at the angle 0 of the arena in every test, as in the old
+     script, and not at the heading of the fly at the start of the test.
+   - The mask (lines 95-109): black, and solid everywhere but for a window behind the fly that fades
+     in and out as a gaussian with a standard deviation of 30 degrees (the alpha is 255 * (1 -
+     gaussian)): the pattern kind "mask" with "value": 0, "std": 30 (1024 / 12 columns, line 98) and
+     "center": 179.82421875, the middle of the old window (a gaussian of 1024 columns has its middle
+     between columns 511 and 512). Checked against the old alpha, worked out again from line 98: the
+     same in every column but for the rounding (build rounds where astype('uint8') cuts off: 0 or 1
+     of 255 more). The bar of 290 degrees that stood here before was up to 130 of 255 off.
+   - The two halves (lines 142-145, 176-179), with a trigger "after" at 15 s and a "when" in each
+     group of tests:
+     mask off: the grating is hidden for the second half ("grating.shown": false): all dark.
+     mask on: the mask is shown for the second half ("mask.shown": true).
+     In both the mask gets gain -1 from then on, as line 161 has it in every test (it had gain 0,
+     hidden, so with the mask on it comes on centred on where the fly faces at that moment and then
+     stays put in the arena; with the mask off only its stored angles show it).
+   - mask_on (false or true) and bg ('grating') are stored with each test as the old script stores
+     them (lines 171-172): the "data" of each group.
+   - The odor (lines 180-182): on for the whole test or not at all: "odor": true.
+   - The rest (lines 186-213): 1000 dots of size 4 (which holocore draws now) in a cube from -5 to 5,
+     gain -1, turning at 180 degrees a second (the headings reach 720 degrees after 4 s; the rest is
+     over after 3).
+   - far 3, background [0, 0, 0, 1], the data and the video are stored.
+
+4. APPROXIMATE
+   - The four tests are four groups of one test, each with the "when" and the "data" of its own, so
+     that they come in the old order (the odor off and on outside, the mask off and on inside). Two
+     groups with "vary": {"odor": [false, true]} would be shorter, at the price of that order.
+   - The length of the grating (1024) is the width of the natural image of magnocube, which this script
+     loads only for its size (lines 64-79).
+   - When the odor is off the old script leaves the valves as they are (all closed before the first
+     odor test, air after it); build opens the air.
+
+5. MISSING
+   - The stored odor_on as true or false. build stores odor_on and odor_off of its own for every
+     test, the seconds at which the odor comes and goes (0 and inf in the tests with the odor, not a
+     number in the others), and refuses "data" of that name ("odor_on is stored for every test
+     already", tried). build also stores half_on.
+
+6. BUGS (for the owner)
+   - The docstring says the mask leaves 60 degrees of the grating over 120 degrees; the code makes a
+     gaussian window of 30 degrees standard deviation (line 98).
+   - The length of a test is in frames at 60 a second while the rest is 3 * hc.scheduler.freq: on a
+     display of 120 the tests are half as long as the docstring says.

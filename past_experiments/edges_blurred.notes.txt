@@ -1,0 +1,27 @@
+edges_blurred  <-  old_3/edges_blurred_exp.py
+
+1. FILE: old_3/edges_blurred_exp.py (the newest of the old ones). old_7/edges_blurred_exp.py is the same file
+   (same md5). old_5/edges_blurred_exp.py has another md5 but the same text, line for line, as far as I read it
+   (all of it from line 28, and its first 27 lines against old_3): no difference in the experiment.
+2. FRAME RATE: hc.scheduler.freq, 120 assumed; the length is in seconds (DURATION = 10). TESTS: old 6,
+   description 6 (2 edges x 3 blurs), same order (lines 117-146). The docstring says 96.
+3. EXACT: the two cylinders: a ramp of 1024 columns, 0 to 255 (line 76: rising all the way around, falling at the
+   wrap at azimuth 0, which build calls an 'off' edge at 0) and 255 to 0 (line 78, 'on'), checked value for
+   value against build.edge; in the blue channel only (line 81); from -36 to 36 degrees (-.2 pi to .2 pi, line
+   82); radius 1; gain -1; the edge turned by -180 degrees (line 112, orientation = -pi, given to add_motion);
+   blurs of 1, 10 and 100 columns of 1024 (line 69) = 0.3515625, 3.515625 and 35.15625 degrees; 10 s; far 3;
+   background [0, 0, 0, 1]; no rest.
+   Where the edge is: the old script sets the gain and the start angle of the virtual object ONCE, when the
+   experiment starts (line 98, set_motion_parameters(-1, hc.camera.update_heading)), and no test sets them
+   again (lines 119-128). So the edge is at one place in the arena for the whole experiment: 180 degrees from
+   where the fly headed when the experiment started. In each later test the fly meets it wherever it happens
+   to be heading. That is "edge.anchor": "experiment".
+   Bookkeeping that every description changes and that is not counted below: build stores its own keys for a test (<stimulus>_gain, _blur, _orientation ...) and not the old ones, and each stimulus has a virtual object of its own name.
+4. APPROXIMATE: nothing.
+5. MISSING: nothing.
+6. BUGS:
+   - line 68 is dead: sigmas is set again on line 69. The docstring (8 positions x 6 blurs x 2, open and then
+     closed loop) is of another design: this file has one position and no open loop.
+   - whether the single anchor of line 98 is meant or an oversight I cannot tell. The description has what the
+     code does ("edge.anchor": "experiment"). Without that key the edge is put straight behind the fly again at
+     the start of each test, which is another experiment for the question "where does the fly keep the edge".

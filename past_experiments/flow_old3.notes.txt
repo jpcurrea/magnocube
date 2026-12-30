@@ -1,0 +1,42 @@
+flow_old3.json
+
+1. FILE
+   Describes old_3\flow_exp.py; old_7\flow_exp.py is the same file.
+   cur_2\flow_exp.pyx is another experiment (magnetic tether, no rest): flow.json.
+   old_5\flow_exp.py differs in a constant forward flight: flow_old5.json.
+
+2. FRAME RATE AND TESTS
+   120 frames a second, from the rest: 120 frames, as in pt_flow_exp.py where 240 frames are "2 seconds".
+   The test has no end. Tests: 1 in the old script, 1 in the description. Rest: 120 frames = 1 s.
+
+3. EXACT
+   - No camera: this is the old holocube with the fly glued to a pin. "devices": "rigid tether", with
+     the keys. Nothing is stored ("record": false). The name is that of the file (add_exp(name=None)).
+   - The dots (line 10): 10 000 white dots in a cube from -5 to 5, of size 4, which holocore draws
+     now. far 3. Background [0, 0, 0, 0] (set at the start of the test, line 24).
+   - The test has no end: "duration": "endless".
+   - The view starts turned 45 degrees to the right (line 40, window.set_yaw(-pi/4): a viewpoint with
+     the yaw y looks along (-sin y, 0, -cos y), so a negative yaw is to the right). Written as
+     "start": 45 for the dots and the bar: a stimulus turned 45 degrees to the left is the same thing.
+   - The arrow keys: "turn": 2.864789 (0.05 radians) and "move": 0.05 (lines 27-39).
+   - The rest (lines 54-60): the bar alone, and on every frame window.inc_yaw(hc.arduino.lmr). SIGNS:
+     that turns the viewpoint by lmr radians to the left, which is the bar turning by lmr radians to
+     the right. "wingbeat" is degrees to the LEFT for each unit of lmr, so "bar.wingbeat": -57.29578
+     (-180/pi). The scale of lmr is the default of the device (0.01) in both.
+
+4. APPROXIMATE
+   - The 'end' key of the old script takes the 45 degrees back too (reset_pos_rot); here the stimuli
+     keep their start of 45 degrees.
+   - The keys for thrust are 'shift ctrl up/down' in the old script, 'ctrl up/down' in the device.
+   - The bar (line 11, hc.stim.Bars): flat, 0.15 wide, 2 high, at 0.8. Here a cylinder with a bar of
+     10.7 degrees from -51.34 to 51.34 degrees of elevation. Needs: a stimulus kind for a flat bar.
+   - The units of the old window: radians, as in magnocube's copy of that holocube (set_yaw(-n.pi/4) in
+     this script says the same). If that holocube took degrees, the wingbeat gain would be -1 and the
+     turn of the keys 0.05.
+
+5. MISSING
+   - Nothing else.
+
+6. BUGS (for the owner)
+   - The background is set when the test starts and never set back.
+   - remove_key_actions lists 'f', which was never added.

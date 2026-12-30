@@ -1,0 +1,34 @@
+compass  <-  old_3/compass_exp.pyx
+
+1. FILE: old_3/compass_exp.pyx (the newest of the old ones). old_7/compass_exp.pyx is the same file (same md5).
+   old_5/compass_exp.pyx has another md5 but the same text line for line, as I read both: no difference.
+2. FRAME RATE: hc.scheduler.freq, 120 assumed; the times are in seconds (in minutes, in fact: line 85).
+   TESTS: old 1 as it is meant (see BUGS: the file cannot be loaded as it is), description 1.
+3. EXACT (of what is meant): one cylinder with the picture ./calibrations/compass.png in grays, from -36 to 36
+   degrees, radius 1 (lines 61-79); 75 s (line 49, int(5 / 4 * 60)); the jump: 0 for the first half and 180
+   degrees for the second (lines 82-83), a wave of the kind 'step' with a delay of 37.5 s (checked against the
+   old array); the contrast (lines 85-97, times in minutes): 1, down to 0 from 30 s to 36.75 s, 0 until 38.25
+   s, up to 1 at 45 s: a wave of the kind 'dip' with delay 30, ramp 6.75, pause 1.5; far 3; no rest.
+   Where the picture is: line 136 gives the stimulus its angles directly (bg.set_ry, orientations): 0 and then
+   180 degrees IN THE ARENA, whatever the fly does. That is a closed loop (the picture stays put while the fly
+   turns) that starts from the angle 0 of the arena and not from the heading of the fly: gain -1 with
+   "bg.anchor": "arena".
+4. APPROXIMATE:
+   - the picture file. (a) Line 61 opens it from the working folder (./calibrations/compass.png); build.image
+     looks next to the experiment script first, where the same name is another file, and then in the folder
+     that the program is started in, which is where the old script looked. The description has the name of the
+     old script. (b) Lines 66-68 resample it to the next power of 2 in width with scipy.signal.resample (a
+     Fourier method, which overshoots at sharp edges; astype('uint8') then wraps what went under 0 or over 255,
+     line 78). "length": "power of 2" brings it to the same number of columns, with the resize of PIL: the same
+     picture but for those overshoots at sharp edges. (c) gray is 0.2989 R + 0.587 G + 0.114 B (line 29),
+     which is what PIL's convert('L') does too, but for the rounding.
+   - the contrast: build rounds it to steps of 0.01 (build.py line 2438); the old ramp has 810 values. At most
+     0.006 off. And the old set_contrast does nothing for a contrast of exactly 1 (stimuli.py line 2304), so
+     after the ramp up the picture kept the contrast of the frame before (0.9988); build goes back to 1.
+5. MISSING: nothing of the stimulus.
+6. BUGS (the file cannot be loaded as it is; the description has what it evidently means):
+   - line 55, num_frames = np.inf, and then np.zeros(num_frames) (line 82): an error. Meant: DURATION *
+     hc.scheduler.freq, as in natural_images_exp, which this file was made from. Hence 75 s.
+   - tracker is used (lines 102-115, 134) and never made: the TrackingTrial line is missing.
+   - line 123, zip(backgrounds, fns): fns is not defined. Meant: the one picture.
+   - line 81, "a 90 degree rotation": it is 180 (line 83).

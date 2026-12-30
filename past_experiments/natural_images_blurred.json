@@ -1,0 +1,35 @@
+{
+ "name": "natural images blurred",
+ "about": "One natural picture around the fly (the second .jpg of experiments/natural_images), mirrored, still in the arena, at 6 blurs, 15 s each. PLACEHOLDER: the blurs, which are right for a picture of 1024 columns only.",
+ "duration": 15,
+ "far": 3,
+ "stimuli": [
+  {
+   "name": "bg",
+   "kind": "cylinder",
+   "bottom": -36,
+   "top": 36,
+   "pattern": {
+    "kind": "image",
+    "fn": "experiments/natural_images/*.jpg",
+    "index": 1,
+    "mirror": true,
+    "length": "power of 2"
+   }
+  }
+ ],
+ "vary": {
+  "bg.blur": [
+   0.0,
+   0.3515625,
+   0.6251763550918088,
+   1.1117382399029458,
+   1.976981221372321,
+   3.515625
+  ]
+ },
+ "fixed": {
+  "bg.gain": -1,
+  "bg.anchor": "arena"
+ }
+}

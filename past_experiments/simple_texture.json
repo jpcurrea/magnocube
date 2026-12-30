@@ -1,0 +1,36 @@
+{
+ "name": "test",
+ "about": "A grating of dark bars 30 degrees wide, 60 degrees apart, still in the arena, with the odor on, until the experiment is stopped. Nothing is stored. PLACEHOLDER: the brightness of the light bars.",
+ "duration": "endless",
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "record": false,
+ "devices": {
+  "odor": {
+   "odor": 1,
+   "air": 0
+  }
+ },
+ "stimuli": [
+  {
+   "name": "grating",
+   "kind": "cylinder",
+   "pattern": {
+    "kind": "grating",
+    "period": 60,
+    "phase": 30,
+    "low": 0
+   }
+  }
+ ],
+ "fixed": {
+  "grating.gain": -1,
+  "grating.anchor": "arena",
+  "odor": true
+ }
+}

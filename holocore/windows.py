@@ -10,7 +10,7 @@ details of each viewport.
 import pyglet
 from pyglet.gl import *
 from pyglet.window import key
-# from pyglet.graphics.shader import Shader, ShaderProgram
+from pyglet.graphics.shader import Shader, ShaderProgram
 from pyglet.math import Mat4, Vec3
 
 import numpy as np
@@ -21,6 +21,34 @@ import ast
 import numbers
 
 
+# the reference lights: square points in a viewport of their own, whose
+# coordinates go from 0 to 100 across it
+REF_VERTEX_SOURCE = """#version 330 core
+layout (location = 0) in vec3 position;
+layout (location = 1) in vec3 colors;
+out vec3 ref_color;
+uniform vec2 flip;
+uniform float pt_size;
+
+void main()
+{
+    gl_Position = vec4((position.xy / 50.0 - 1.0) * flip, 0.0, 1.0);
+    gl_PointSize = pt_size;
+    ref_color = colors;
+}
+"""
+
+REF_FRAGMENT_SOURCE = """#version 330 core
+in vec3 ref_color;
+out vec4 final_color;
+
+void main()
+{
+    final_color = vec4(ref_color, 1.0);
+}
+"""
+
+
 class Viewport:
     """A class for a single window configuration information.
 
@@ -28,7 +56,8 @@ class Viewport:
 
     def __init__(self, batch, name='vp', coords=None,
                  scale_factors=None, projection='perspective',
-                 frustum=None, pan=0.0, tilt=0.0, dutch=0.0):
+                 frustum=None, pan=0.0, tilt=0.0, dutch=0.0,
+                 ref_pt_size=5, ref_coords=None):
         """Set up the projection parameters and location on screen
         :param batch:
         :param name:
@@ -65,12 +94,64 @@ class Viewport:
         if projection.startswith('persp'):
             self.project = 'persp'
             self.view = self.view_perspective
+        elif projection.startswith('ref'):
+            # a viewport for the reference lights: one square point for
+            # each light, which starts dark. It has a batch and a shader of
+            # its own, as the lights are not part of the scene
+            if ref_coords is None:
+                ref_coords = [50., 50., 0.]
+            self.project = 'ref'
+            self.ref_pt_size = ref_pt_size
+            self.ref_coords = np.array(ref_coords, dtype=float).flatten()
+            self.num_refs = len(self.ref_coords) // 3
+            self.ref_coords = self.ref_coords[:self.num_refs * 3]
+            self.flash_patterns = {}
+            self.ref_batch = pyglet.graphics.Batch()
+            self.ref_program = ShaderProgram(Shader(REF_VERTEX_SOURCE, 'vertex'),
+                                             Shader(REF_FRAGMENT_SOURCE, 'fragment'))
+            self.ref_vl = self.ref_program.vertex_list(
+                self.num_refs, GL_POINTS, batch=self.ref_batch,
+                position=('f', self.ref_coords.tolist()),
+                colors=('Bn', [0] * (3 * self.num_refs)))
+            # a graphics card draws points up to some size. A light that
+            # was asked to be larger is drawn at that size, which only
+            # matters if it then no longer fills its viewport
+            limit = (GLfloat * 2)()
+            glGetFloatv(0x846D, limit)      # GL_ALIASED_POINT_SIZE_RANGE
+            self.ref_pt_limit = float(limit[1])
+            if 0 < self.ref_pt_limit < min(self.ref_pt_size, max(self.coords[2:])):
+                print(f"viewport {name}: this graphics card draws a reference light of at most "
+                      f"{self.ref_pt_limit:.0f} pixels, and {self.ref_pt_size:g} was asked for")
 
         self.frustum = np.array(frustum)
         self.set_projection_mat()
 
         self.sprite_pos = 0
         self.clear_color = [0., 0., 0., 1.]
+
+    def set_ref_color(self, ref_ind, color):
+        """Set the color of one reference light: red, green and blue
+        from 0 to 255, or one number for a green light."""
+        if isinstance(color, numbers.Real):
+            color = (0, color, 0)
+        ind = int(ref_ind) * 3
+        self.ref_vl.colors[ind:ind + 3] = [int(min(max(val, 0), 255)) for val in list(color)[:3]]
+
+    def get_ref_color(self, ref_ind):
+        """The color of one reference light, as three numbers from 0 to 255."""
+        ind = int(ref_ind) * 3
+        return [int(val) for val in self.ref_vl.colors[ind:ind + 3]]
+
+    def draw_ref(self, frame=0):
+        """Draw the reference lights. The viewport has been set and
+        cleared by the window. A light with a flash pattern first gets
+        the value of this frame."""
+        for ref_ind, colors in self.flash_patterns.items():
+            self.set_ref_color(ref_ind, colors[frame % len(colors)])
+        self.ref_program.use()
+        self.ref_program['flip'] = (float(self.scale_factors[0]), float(self.scale_factors[1]))
+        self.ref_program['pt_size'] = float(self.ref_pt_size)
+        self.ref_batch.draw()
 
     def set_cam_rot_mat(self):
         """Set the rotation matrix for the viewport from the pan,
@@ -187,6 +268,14 @@ class Viewport:
             0, 0, f, 0
         )
 
+        # apply the x, y and z scale factors, used for mirror
+        # reflections (e.g. scale_x = -1 for a viewport that is seen
+        # through a mirror). This reproduces the glScalef call of the
+        # fixed-function holocube and does nothing for factors of 1.
+        sx, sy, sz = [float(sf) for sf in self.scale_factors]
+        if (sx, sy, sz) != (1., 1., 1.):
+            self.projection_mat = self.projection_mat @ Mat4.from_scale(Vec3(sx, sy, sz))
+
 
 def str_to_key(s):
     """Change a string to an appropriate key tuple, one key, zero
@@ -236,6 +325,34 @@ def dict_key(key):
     return tuple(key)  # in case we passed a list, change it to an immutable tuple
 
 
+class Frame_Grab:
+    """The picture of a whole window that get_frame returns. Like the
+    color buffer that it returned in magnocube, the pixels are only
+    read when something asks for them, with get_image_data or save.
+
+    """
+
+    def __init__(self, window):
+        self.window = window
+
+    @property
+    def width(self):
+        return self.window.get_framebuffer_size()[0]
+
+    @property
+    def height(self):
+        return self.window.get_framebuffer_size()[1]
+
+    def get_image_data(self):
+        """The most recently drawn frame as a pyglet ImageData (RGBA,
+        bottom row first)"""
+        return self.window.get_frame_data()
+
+    def save(self, filename):
+        """Save the most recently drawn frame as an image file"""
+        self.get_image_data().save(filename)
+
+
 class Holocube_Window(pyglet.window.Window):
     """Subclass of pyglet's window, for displaying all the viewports
     with experimental stimuli
@@ -282,6 +399,27 @@ class Holocube_Window(pyglet.window.Window):
         self.record_fn_ind = 0  # current file number appended
         self.record_data = np.array([0])
 
+        # closed loop support: the last yaw given to set_yaw, a frame
+        # by frame record of window attributes, and the frame grabber
+        self.yaw = 0.
+        self.frame_record_params = []
+        self.frame_record = {}
+        self.frame_record_ind = 0
+        self.frame_grab_rate = 30.  # the most frames a second to read back for get_frame
+        self._frame_grab = Frame_Grab(self)
+        self._grab_until = 0.
+        self._last_grab = 0.
+        self._last_frame = None
+        # for grab_viewports
+        self._vp_grab_until = 0.
+        self._vp_grab_size = 192
+        self._vp_last_grab = 0.
+        self._vp_strip = None
+        self._vp_fbos = None
+        self._vp_textures = None
+        self._vp_fbo_shape = None
+        self._off_fbo, self._off_buffers, self._off_shape = None, None, None
+
         self.bg_color = [0., 0., 0., 1.]
 
         self.fps_display = pyglet.window.FPSDisplay(self)
@@ -312,11 +450,29 @@ class Holocube_Window(pyglet.window.Window):
     def __hash__(self):
         return hash(id(self))
 
-    def start(self, config_file='viewport.config'):
-        """Instantiate the window by loading the config file"""
+    def start(self, config_file='viewport.config', offscreen=False):
+        """Instantiate the window by loading the config file. With
+        offscreen, the window is hidden and keeps its size, whatever the
+        config file says: its viewports are then only drawn into a buffer
+        with render_viewports, as for the playback of a recording."""
         self.viewports = []
         self.load_config(config_file)
-        if self.project:
+        if offscreen:
+            self.project = False
+            self.set_visible(False)
+        elif self.project and not 0 <= self.screen_number < len(self.screens):
+            # the projector of the config file is not connected: a window, so that the
+            # experiments can still be looked at on this screen. Full screen on the
+            # projector, the size in the file is not used, and the viewports can lie
+            # outside it: the window is made large enough to hold them all
+            w, h = self.layout_size()
+            print(f"WARNING: {config_file} asks for screen {self.screen_number}, and this computer has "
+                  f"{len(self.screens)} (numbered from 0). The stimulus is in a window of "
+                  f"{w} x {h} on this screen instead: connect the projector and start again "
+                  f"for the real thing.")
+            # what the file says is kept, so that saving the config does not change it
+            self.set_size(w, h)
+        elif self.project:
             self.set_fullscreen(True, self.screens[self.screen_number])
         else:
             self.set_size(self.w, self.h)
@@ -324,6 +480,15 @@ class Holocube_Window(pyglet.window.Window):
         self.curr_viewport_ind = 0
         self.curr_indicator_ind = 0
         print('start')
+
+    def layout_size(self):
+        """The width and height that hold the whole layout: the size that
+        the config file gives the window, or more where a viewport would
+        lie outside it. Full screen, the size in the file is not used, so
+        a file for a projector can have viewports beyond it."""
+        w = max([self.w] + [int(vp.coords[0] + vp.coords[2]) for vp in self.viewports])
+        h = max([self.h] + [int(vp.coords[1] + vp.coords[3]) for vp in self.viewports])
+        return w, h
 
     def load_config(self, filename='viewport.config'):
         """Read the configuration file to size and color the window and all
@@ -356,8 +521,13 @@ class Holocube_Window(pyglet.window.Window):
             frustum = [cfg.getfloat('frustum_left', -.1), cfg.getfloat('frustum_right', .1),
                        cfg.getfloat('frustum_bottom', -.1), cfg.getfloat('frustum_top', .1),
                        cfg.getfloat('frustum_near', .1), cfg.getfloat('frustum_far', 1.)]
+            # the reference lights of a ref viewport: their size in pixels,
+            # and an x, y and z for each (0 to 100 across the viewport)
+            ref_pt_size = cfg.getfloat('ref_pt_size', 5)
+            ref_coords = [float(val) for val in cfg.get('ref_coords', '50. 50. 0.').split()]
             self.add_viewport(batch, name, coords, scale_factors,
                               projection=projection, frustum=frustum,
+                              ref_pt_size=ref_pt_size, ref_coords=ref_coords,
                               pan=pan, tilt=tilt, dutch=dutch)
         print('load_config')
 
@@ -436,7 +606,8 @@ class Holocube_Window(pyglet.window.Window):
                                        scale_factors,
                                        projection=projection,
                                        frustum=frustum,
-                                       pan=pan, tilt=tilt, dutch=dutch))
+                                       pan=pan, tilt=tilt, dutch=dutch,
+                                       ref_pt_size=ref_pt_size, ref_coords=ref_coords))
         self.curr_viewport_ind = len(self.viewports) - 1
 
     def viewport_set_val(self, field, val, increment='set', viewport_ind=None):
@@ -491,22 +662,22 @@ class Holocube_Window(pyglet.window.Window):
         elif projection == 1:
             self.viewports[viewport_ind].draw = self.viewports[viewport_ind].draw_perspective
 
+    def ref_viewports(self):
+        """The viewports that hold reference lights (projection ref)."""
+        return [vp for vp in self.viewports if vp.ref_vl is not None]
+
     def set_ref(self, ref_ind, color, viewport_ind=-1):
-        """Set the color of a ref pt with a three tuple
+        """Set the color of a ref pt with a three tuple (0 to 255 each),
+        or with one number for a green light. A layout without
+        reference lights ignores it, so that an experiment that sets
+        them also runs on a desk.
 
         """
         # choose the proper viewport---usually there is only one
-        indicator_vps = [vp for vp in self.viewports if vp.name.startswith('ind')]
-        indicator_viewport = indicator_vps[viewport_ind]
-
-        # if color is a number, make it a tuple
-        if isinstance(color, numbers.Real):
-            color = (0, int(color), 0)
-
-        # self.viewports[viewport_ind].ref_vl.colors[(ref_ind*3):(ref_ind*3 + 3)] = color
-        # set the color
-        ri = ref_ind * 3
-        indicator_viewport.ref_vl.colors[(ri):(ri + 3)] = color
+        indicator_vps = self.ref_viewports()
+        if not indicator_vps:
+            return
+        indicator_vps[viewport_ind].set_ref_color(ref_ind, color)
 
     # TODO thisis the forest
     def unset_refs(self, viewport_ind=-1):
@@ -514,12 +685,14 @@ class Holocube_Window(pyglet.window.Window):
 
         """
         # choose the proper viewport---usually there is only one
-        indicator_vps = [vp for vp in self.viewports if vp.name.startswith('ind')]
+        indicator_vps = self.ref_viewports()
+        if not indicator_vps:
+            return
         indicator_viewport = indicator_vps[viewport_ind]
 
         # set each indicator to 0
-        num_values = len(indicator_viewport.ref_vl.colors)
-        indicator_viewport.ref_vl.colors = np.zeros(num_values, dtype=int)
+        for ref_ind in range(indicator_viewport.num_refs):
+            indicator_viewport.set_ref_color(ref_ind, (0, 0, 0))
 
     def move_ref(self, ref_ind, ax_ind, viewport_ind=0):
         """Set the pos of a ref pt with a three tuple
@@ -536,13 +709,17 @@ class Holocube_Window(pyglet.window.Window):
                           viewport_ind=0):
         """Sets the flash pattern for a reference flasher. the pattern is a
         binary string, or the whole array if flash_pattern is not
-        None.
+        None. None takes the pattern of that light away. A layout
+        without reference lights ignores it.
 
         """
         # choose the proper viewport---usually there is only one
-        ref_vp = [vp for vp in self.viewports if vp.name.startswith('ind')][viewport_ind]
+        indicator_vps = self.ref_viewports()
+        if not indicator_vps:
+            return
+        ref_vp = indicator_vps[viewport_ind]
         if pattern is None:  # delete the entry
-            ref_vp[ref_ind].pop(ref_ind)
+            ref_vp.flash_patterns.pop(ref_ind, None)
         elif isinstance(pattern, np.ndarray):  # an array, just for playing
             ref_vp.flash_patterns[ref_ind] = pattern
         elif isinstance(pattern, str):
@@ -568,7 +745,7 @@ class Holocube_Window(pyglet.window.Window):
             self.set_flash_pattern(bin(int(num)), num_frames, ref_ind, dist, col_1, col_2, viewport_ind)
         if param == 'start-stop':
             pat = np.zeros(num_frames, dtype='ubyte')
-            pat[[1, -2]] == col_1
+            pat[[1, -2]] = col_1
             self.set_flash_pattern(pat, num_frames, ref_ind, dist, col_1, col_2, viewport_ind)
 
     def flash_patterns(self, frame_ind, viewport_ind=0):
@@ -577,10 +754,13 @@ class Holocube_Window(pyglet.window.Window):
 
         """
         # choose the proper viewport---usually there is only one
-        ref_vp = [vp for vp in self.viewports if vp.name.startswith('ind')][viewport_ind]
+        indicator_vps = self.ref_viewports()
+        if not indicator_vps:
+            return
+        ref_vp = indicator_vps[viewport_ind]
         for ref_ind in ref_vp.flash_patterns:
             color = ref_vp.flash_patterns[ref_ind][frame_ind]
-            ref_vp.ref_vl.colors[(ref_ind * 3):(ref_ind * 3 + 3)] = (0, color, 0)
+            ref_vp.set_ref_color(ref_ind, color)
 
     ## alter position and heading of the viewpoint ##
     # alter position and heading directly
@@ -696,11 +876,13 @@ class Holocube_Window(pyglet.window.Window):
     def reset_rot(self):
         """Set heading back to identity matrix"""
         self.rot = np.identity(3)
+        self.yaw = 0.
 
     def reset_pos_rot(self):
         """Set pos back to 0,0,0, heading back to identity matrix"""
         self.pos = np.zeros((3))
         self.rot = np.identity(3)
+        self.yaw = 0.
 
     def reset_frame(self, frame=0):
         self.frame = frame
@@ -745,7 +927,7 @@ class Holocube_Window(pyglet.window.Window):
 
     def save_record(self, fn=None):
         if fn is None:
-            fn = f'data/hc-{time.strftime('%Y-%m-%d')}-{self.record_fn_ind:02d}.npy'
+            fn = f"data/hc-{time.strftime('%Y-%m-%d')}-{self.record_fn_ind:02d}.npy"
         np.save(fn, self.record_data)
         self.record_fn_ind += 1
         print(f'saved {fn} - {self.record_data.shape}')
@@ -758,6 +940,210 @@ class Holocube_Window(pyglet.window.Window):
         self.bufm.get_color_buffer().save(f'{prefix}_{self.frame:06d}.png')
         print(f'{prefix}_{self.frame:06d}.png')
         # self.bufm.get_color_buffer().save(f'{prefix}_{self.frame:06d}.png')
+
+    # closed loop support (ported from magnocube) --- grab the
+    # rendered frame and keep a per-frame record of window attributes
+    def _read_frame(self):
+        """Read the whole back buffer into a pyglet ImageData (RGBA,
+        bottom row first)"""
+        fb_w, fb_h = self.get_framebuffer_size()
+        glViewport(0, 0, fb_w, fb_h)
+        return self.bufm.get_color_buffer().get_image_data()
+
+    def get_frame(self):
+        """Return a picture of the whole window, for
+        camera.get_background and the like. Call its get_image_data
+        for the pixels of the most recently drawn frame, or its save
+        to put them in a file. Nothing is read from the graphics card
+        until then, so asking for the frame costs nothing if nobody
+        looks at it."""
+        return self._frame_grab
+
+    def get_frame_data(self):
+        """Return the most recently drawn frame of the whole window as
+        a pyglet ImageData (RGBA, bottom row first). While this keeps
+        being called, the pixels are read at the end of on_draw,
+        before the buffers swap, at most frame_grab_rate times a
+        second, because reading them back takes a few ms. A call
+        after a pause (nothing read for a quarter of a second) reads
+        the window as it is at that moment, so a single screenshot is
+        never an old picture."""
+        now = time.time()
+        self._grab_until = now + .5
+        if self._last_frame is None or now - self._last_grab > .25:
+            self.switch_to()
+            self._last_grab = now
+            self._last_frame = self._read_frame()
+        return self._last_frame
+
+    # small pictures of each viewport, for showing the stimulus somewhere
+    # else, like around the video of the fly in the GUI
+    def scene_viewports(self):
+        """The viewports that show the scene. A viewport for the
+        reference lights (projection ref, like ind_1 in the layout of
+        a rig) has no view of the scene: it is drawn by itself, and is
+        not among the small pictures of the viewports."""
+        return [viewport for viewport in self.viewports if hasattr(viewport, 'view')]
+
+    def viewport_info(self):
+        """Describe each viewport: its name, its place in the window
+        (left, bottom, width, height) and the 4x4 matrix that takes a
+        direction from the viewpoint (x right, y up, -z forward, with
+        the viewpoint not turned) to where it is drawn in the
+        viewport, from -1 to 1 after dividing by w. The mirror flips
+        of a viewport are part of its matrix."""
+        info = []
+        for viewport in self.scene_viewports():
+            view = viewport.view(np.zeros(3), np.identity(3))
+            mat = viewport.projection_mat @ view
+            info.append({'name': viewport.name,
+                         'coords': [int(val) for val in viewport.coords],
+                         # pyglet matrices list their columns one after the other
+                         'matrix': np.array(tuple(mat), dtype=float).reshape(4, 4).T.tolist()})
+        return info
+
+    def grab_viewports(self, size=192):
+        """Return a small picture of each viewport as it was last
+        drawn: an array of shape (viewports, size, size, 3), bottom
+        row first, or None until the first one has been read. While
+        this keeps being called, the pictures are made at the end of
+        on_draw, at most frame_grab_rate times a second. They are
+        shrunk on the graphics card, so reading them back costs far
+        less than reading the whole window with get_frame."""
+        self._vp_grab_size = int(size)
+        self._vp_grab_until = time.time() + .5
+        return self._vp_strip
+
+    def render_viewports(self, size=192):
+        """Draw the stimuli now, into a buffer of their own and not into
+        the window, and return a small picture of each viewport as
+        grab_viewports does. The buffer has the size that the config
+        file gives the window, or more where a viewport would lie
+        outside it, and the same multisampling, so this works for a
+        hidden window and for a layout that is larger than the screen."""
+        self.switch_to()
+        self._vp_grab_size = int(size)
+        width, height = self.layout_size()
+        if self._off_shape != (width, height):
+            if self._off_fbo is not None:
+                glDeleteFramebuffers(1, self._off_fbo)
+                glDeleteRenderbuffers(2, self._off_buffers)
+            self._off_fbo, self._off_buffers = (GLuint * 1)(), (GLuint * 2)()
+            glGenFramebuffers(1, self._off_fbo)
+            glGenRenderbuffers(2, self._off_buffers)
+            glBindFramebuffer(GL_FRAMEBUFFER, self._off_fbo[0])
+            for buffer, kind, point in ((self._off_buffers[0], GL_RGBA8, GL_COLOR_ATTACHMENT0),
+                                        (self._off_buffers[1], GL_DEPTH_COMPONENT24, GL_DEPTH_ATTACHMENT)):
+                glBindRenderbuffer(GL_RENDERBUFFER, buffer)
+                glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, kind, width, height)
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, point, GL_RENDERBUFFER, buffer)
+            glBindRenderbuffer(GL_RENDERBUFFER, 0)
+            if glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE:
+                glBindFramebuffer(GL_FRAMEBUFFER, 0)
+                raise RuntimeError("the graphics card cannot make the buffer for drawing off screen")
+            self._off_shape = (width, height)
+        glBindFramebuffer(GL_FRAMEBUFFER, self._off_fbo[0])
+        try:
+            self.draw_viewports()
+            return self._read_viewports(source=self._off_fbo[0], shape=(width, height))
+        finally:
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
+            glEnable(GL_SCISSOR_TEST)
+
+    def _read_viewports(self, source=0, shape=None):
+        """Shrink each viewport into a strip of squares and read that
+        back. The window (or the buffer source, of the size shape) is
+        first copied as it is, which also resolves its multisampling,
+        because a multisampled buffer cannot be scaled directly."""
+        viewports = self.scene_viewports()
+        size, num = self._vp_grab_size, len(viewports)
+        fb_w, fb_h = self.get_framebuffer_size() if shape is None else shape
+        shape = (fb_w, fb_h, num, size)
+        if self._vp_fbo_shape != shape:
+            if self._vp_fbos is not None:
+                glDeleteFramebuffers(2, self._vp_fbos)
+                glDeleteTextures(2, self._vp_textures)
+            self._vp_fbos, self._vp_textures = (GLuint * 2)(), (GLuint * 2)()
+            glGenFramebuffers(2, self._vp_fbos)
+            glGenTextures(2, self._vp_textures)
+            for ind, (width, height) in enumerate([(fb_w, fb_h), (num * size, size)]):
+                glBindTexture(GL_TEXTURE_2D, self._vp_textures[ind])
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, None)
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+                glBindFramebuffer(GL_FRAMEBUFFER, self._vp_fbos[ind])
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                       self._vp_textures[ind], 0)
+            glBindTexture(GL_TEXTURE_2D, 0)
+            self._vp_fbo_shape = shape
+            self._vp_buffer = (GLubyte * (num * size * size * 3))()
+        glDisable(GL_SCISSOR_TEST)  # it would clip the copies
+        # the window as it is
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, source)
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, self._vp_fbos[0])
+        glBlitFramebuffer(0, 0, fb_w, fb_h, 0, 0, fb_w, fb_h, GL_COLOR_BUFFER_BIT, GL_NEAREST)
+        # each viewport into its square
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, self._vp_fbos[0])
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, self._vp_fbos[1])
+        glClearColor(0., 0., 0., 1.)
+        glClear(GL_COLOR_BUFFER_BIT)
+        for ind, viewport in enumerate(viewports):
+            left, bottom, width, height = [int(val) for val in viewport.coords]
+            glBlitFramebuffer(left, bottom, left + width, bottom + height,
+                              ind * size, 0, (ind + 1) * size, size, GL_COLOR_BUFFER_BIT, GL_LINEAR)
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, self._vp_fbos[1])
+        glPixelStorei(GL_PACK_ALIGNMENT, 1)
+        glReadPixels(0, 0, num * size, size, GL_RGB, GL_UNSIGNED_BYTE, self._vp_buffer)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        glEnable(GL_SCISSOR_TEST)
+        strip = np.frombuffer(self._vp_buffer, dtype='uint8').reshape(size, num, size, 3)
+        return np.ascontiguousarray(strip.transpose(1, 0, 2, 3))
+
+    def set_yaw(self, ang=0):
+        """Set the yaw of the viewpoint to ang degrees (as set_ry,
+        so it erases other rotation) and remember it in self.yaw so
+        record_frame can log it. A nan is ignored. Note that
+        magnocube's set_yaw added ang to the current heading instead."""
+        if not np.isnan(ang):
+            self.yaw = ang
+            self.set_ry(ang)
+
+    def get_yaw(self):
+        """Get the last yaw (degrees) given to set_yaw"""
+        return self.yaw
+
+    def record_start(self, params=('yaw', 'realtime')):
+        """Start a frame by frame record of window attributes, one
+        list per name in params. 'realtime' stores time.time(); any
+        other name stores the window attribute of that name."""
+        self.frame_record_params = list(params)
+        self.frame_record = {param: [] for param in self.frame_record_params}
+        self.frame_record_ind = 0
+
+    def record_frame(self):
+        """Append the current value of each recorded attribute"""
+        for param in self.frame_record_params:
+            if param == 'realtime':
+                val = time.time()
+            else:
+                val = getattr(self, param)
+            self.frame_record[param].append(val)
+        self.frame_record_ind += 1
+
+    def record_stop(self, fn=None):
+        """Return the record as an array with one row per parameter,
+        in the order given to record_start, or save it to fn if
+        given. As in magnocube, there is one more, empty, row after
+        the parameters unless only one parameter was recorded."""
+        arr = np.zeros((len(self.frame_record_params) + 1, self.frame_record_ind))
+        for num, param in enumerate(self.frame_record_params):
+            arr[num] = np.array(self.frame_record[param])
+        if len(self.frame_record_params) == 1:
+            arr = arr[0]
+        if fn is None:
+            return arr
+        else:
+            np.save(fn, arr)
 
     def add_keypress_action(self, key, action, *args, **kwargs):
         """Add a function to be executed once when a key is pressed"""
@@ -857,6 +1243,45 @@ class Holocube_Window(pyglet.window.Window):
         execute any held key commands
 
         """
+        self.draw_viewports()
+
+        # keep a copy of the finished frame while get_frame is in use
+        if self._grab_until > 0:
+            now = time.time()
+            if now > self._grab_until:
+                self._grab_until = 0.
+            elif self.frame_grab_rate > 0 and now - self._last_grab >= 1. / self.frame_grab_rate:
+                self._last_grab = now
+                self._last_frame = self._read_frame()
+
+        # and small pictures of the viewports while grab_viewports is in use
+        if self._vp_grab_until > 0:
+            now = time.time()
+            if now > self._vp_grab_until:
+                self._vp_grab_until = 0.
+            elif self.frame_grab_rate > 0 and now - self._vp_last_grab >= 1. / self.frame_grab_rate:
+                self._vp_last_grab = now
+                try:
+                    self._vp_strip = self._read_viewports()
+                except Exception as err:
+                    print(f"cannot make the small pictures of the viewports: {err!r}")
+                    self._vp_grab_until = 0.
+                    glBindFramebuffer(GL_FRAMEBUFFER, 0)
+                    glEnable(GL_SCISSOR_TEST)
+
+        # execute any keypress frame action commands
+        for num_frames, fun, args, kwargs in self.frame_actions:
+            fun(*args, **kwargs)
+
+        # filter the frame_action list to eliminate finished actions
+        self.frame += 1
+        self.frame_actions = [[num_frames - 1, action, args, kwargs]
+                              for num_frames, action, args, kwargs
+                              in self.frame_actions if num_frames > 1]
+
+    def draw_viewports(self):
+        """Clear the whole area and draw each viewport, into the window
+        or into whatever buffer is bound."""
         self.clear()
 
         glClearColor(0.0, 0.0, 0.0, 1.0)
@@ -865,6 +1290,15 @@ class Holocube_Window(pyglet.window.Window):
 
         for viewport in self.viewports:
             glViewport(*viewport.coords)
+            if viewport.ref_vl is not None:
+                # the reference lights
+                glScissor(*viewport.coords)
+                glClearColor(*viewport.clear_color)
+                glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+                viewport.draw_ref(self.frame)
+                continue
+            if not hasattr(viewport, 'view'):
+                continue        # a projection that is not drawn
             self.projection = viewport.projection_mat
             self.view = viewport.view(self.pos, self.rot)
             self.update_vp(self.projection, self.view)
@@ -876,16 +1310,6 @@ class Holocube_Window(pyglet.window.Window):
 
             # draw the viewport
             self.batch.draw()
-
-        # execute any keypress frame action commands
-        for num_frames, fun, args, kwargs in self.frame_actions:
-            fun(*args, **kwargs)
-
-        # filter the frame_action list to eliminate finished actions
-        self.frame += 1
-        self.frame_actions = [[num_frames - 1, action, args, kwargs]
-                              for num_frames, action, args, kwargs
-                              in self.frame_actions if num_frames > 1]
 
 
 if __name__ == '__main__':

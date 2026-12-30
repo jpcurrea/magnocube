@@ -1,0 +1,58 @@
+{
+ "name": "edges blurred",
+ "about": "Closed loop responses to a single edge (a ramp of brightness all the way around, 1024 columns, blue, -36 to 36 degrees) at three blurs. The edge stays at one place in the arena for the whole experiment: behind where the fly headed when the experiment started.",
+ "duration": 10,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "edge_off",
+   "kind": "cylinder",
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "edge",
+    "polarity": "off",
+    "at": 0,
+    "length": 1024
+   }
+  },
+  {
+   "name": "edge_on",
+   "kind": "cylinder",
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "edge",
+    "polarity": "on",
+    "at": 0,
+    "length": 1024
+   }
+  }
+ ],
+ "choose": {
+  "edge": [
+   "edge_off",
+   "edge_on"
+  ]
+ },
+ "vary": {
+  "edge.blur": [
+   0.3515625,
+   3.515625,
+   35.15625
+  ]
+ },
+ "fixed": {
+  "edge.gain": -1,
+  "edge.start": -180,
+  "edge.anchor": "experiment"
+ }
+}

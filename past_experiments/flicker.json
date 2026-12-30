@@ -1,0 +1,13 @@
+{
+ "name": "flicker",
+ "about": "A flicker at 60 Hz for 5 s, with the video of the fly stored. APPROXIMATION: the whole field between black and white; the old stimulus (hc.stim.Movable_grating with tf=60, sf=0) is not in holocore.",
+ "duration": 5,
+ "far": 3,
+ "stimuli": [],
+ "fixed": {
+  "background": {
+   "kind": "square",
+   "frequency": 60
+  }
+ }
+}

@@ -1,0 +1,171 @@
+{
+ "name": "grating series",
+ "about": "A grating straight ahead that drifts at 3 Hz, at 10 wavelengths from 10 to 80 degrees, in front of a field of dots. Between the tests the fly steers a bar with its wingbeats.",
+ "devices": {
+  "preset": "rigid tether"
+ },
+ "duration": 1,
+ "far": 3,
+ "record": false,
+ "stimuli": [
+  {
+   "name": "pts",
+   "kind": "points",
+   "num": 5000,
+   "extent": [
+    [
+     -20,
+     20
+    ],
+    [
+     -5,
+     5
+    ],
+    [
+     -5,
+     5
+    ]
+   ],
+   "size": 4,
+   "color": 1
+  },
+  {
+   "name": "grating_10",
+   "kind": "patch",
+   "wavelength": 10,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_12",
+   "kind": "patch",
+   "wavelength": 12,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_15",
+   "kind": "patch",
+   "wavelength": 15,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_20",
+   "kind": "patch",
+   "wavelength": 20,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_25",
+   "kind": "patch",
+   "wavelength": 25,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_32",
+   "kind": "patch",
+   "wavelength": 32,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_40",
+   "kind": "patch",
+   "wavelength": 40,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_50",
+   "kind": "patch",
+   "wavelength": 50,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_65",
+   "kind": "patch",
+   "wavelength": 65,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "grating_80",
+   "kind": "patch",
+   "wavelength": 80,
+   "tf": 3,
+   "contrast": 1,
+   "orientation": 0,
+   "window": 20.0535,
+   "resolution": 64
+  },
+  {
+   "name": "rbar",
+   "kind": "cylinder",
+   "dist": 0.8,
+   "bottom": -51.34,
+   "top": 51.34,
+   "pattern": {
+    "kind": "bar",
+    "width": 10.71,
+    "value": 255,
+    "length": 1440
+   }
+  }
+ ],
+ "choose": {
+  "grating": [
+   "grating_10",
+   "grating_12",
+   "grating_15",
+   "grating_20",
+   "grating_25",
+   "grating_32",
+   "grating_40",
+   "grating_50",
+   "grating_65",
+   "grating_80"
+  ]
+ },
+ "fixed": {
+  "pts.gain": -1,
+  "grating.gain": 0
+ },
+ "rest": {
+  "duration": 1,
+  "fixed": {
+   "rbar.gain": 0,
+   "rbar.wingbeat": -57.3
+  }
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "name": "blurred_edge_speed_CL_exp",
+ "about": "Closed loop responses to an edge that revolves at different speeds, both ways. No blur. The edge has one maximum contrast edge and a continuous gradient the rest of the way around (256 columns, grays, radius 2).",
+ "duration": 10,
+ "far": 3,
+ "stimuli": [
+  {
+   "name": "edge_on",
+   "kind": "cylinder",
+   "dist": 2,
+   "pattern": {
+    "kind": "edge",
+    "polarity": "on",
+    "at": 180,
+    "length": 256
+   }
+  },
+  {
+   "name": "edge_off",
+   "kind": "cylinder",
+   "dist": 2,
+   "pattern": {
+    "kind": "edge",
+    "polarity": "off",
+    "at": 180,
+    "length": 256
+   }
+  }
+ ],
+ "choose": {
+  "edge": [
+   "edge_on",
+   "edge_off"
+  ]
+ },
+ "vary": {
+  "edge.velocity": [
+   -33.75,
+   -67.5,
+   -135,
+   -270,
+   -540,
+   33.75,
+   67.5,
+   135,
+   270,
+   540
+  ]
+ },
+ "fixed": {
+  "edge.gain": -1
+ }
+}

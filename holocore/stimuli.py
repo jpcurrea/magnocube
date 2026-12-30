@@ -49,10 +49,12 @@ uniform vpBlock {
 } viewport;
 
 uniform mat4 model;
+// the size of points, in pixels: Points sets it from its pt_size
+uniform float pt_size = 2.0;
 
 void main() {
     gl_Position = viewport.projection * viewport.view * model * vec4(vertices, 1.0);
-    gl_PointSize = 2.0;
+    gl_PointSize = pt_size;
     frag_color = colors;
 }
 """
@@ -264,6 +266,14 @@ class Movable(pyglet.graphics.Group):
         self.ind = 0
         self.poss = np.array([[0, 0, 0.]])
 
+        # order of the model transform. False (the default) rotates
+        # the object about its own origin and then translates it. True
+        # translates it first and then rotates it about the observer,
+        # x then y then z, which is the order of the fixed-function
+        # holocube and of magnocube, where moving and turning the
+        # world this way simulates motion of the observer.
+        self.observer_frame = False
+
         self.gl_type = gl_type
         self.verts = np.array(verts, dtype='f4')
         self.num = self.verts.shape[1]
@@ -313,6 +323,19 @@ class Movable(pyglet.graphics.Group):
 
     def set_rot(self, rot):
         self.rot[:] = np.radians(rot)
+
+    def set_pos_rot(self, pos_rot):
+        """Set the position and the rotation (degrees) together, from
+        a (pos, rot) pair, such as the one returned by get_pos_rot_deg
+        of a virtual object in holocore.camera"""
+        pos, rot = pos_rot
+        self.set_pos(pos)
+        self.set_rot(rot)
+
+    def reset_pos_rot(self):
+        """Put the object back at the origin with no rotation"""
+        self.pos[:] = 0
+        self.rot[:] = 0
 
     def set_px(self, x):
         self.pos[0] = x
@@ -422,8 +445,18 @@ class Movable(pyglet.graphics.Group):
     def reset_time(self):
         self.time = 0
 
-    def set_state(self):
-        glEnable(GL_DEPTH_TEST)
+    def model_matrix(self):
+        """Where the stimulus is drawn: the matrix that takes its
+        vertexes to the arena, from its position and its rotation.
+
+        As it always was, a stimulus is turned about its own middle
+        and then moved. With observer_frame set it is moved first and
+        then turned about the fly, as a world that slides past the fly
+        and turns around it (see update_position of a VirtualObject in
+        holocore.camera). With fly_tilt = (pitch, roll, yaw), in
+        radians, that world is also pitched and rolled about the axes
+        of a fly that faces the heading `yaw` (see tilt in
+        holocore.build)."""
         rot_mat_x = Mat4.from_rotation(angle=self.rot[0], vector=Vec3(1, 0, 0))
         self.rmx = rot_mat_x
         rot_mat_y = Mat4.from_rotation(angle=self.rot[1], vector=Vec3(0, 1, 0))
@@ -431,9 +464,21 @@ class Movable(pyglet.graphics.Group):
         rot_mat_z = Mat4.from_rotation(angle=self.rot[2], vector=Vec3(0, 0, 1))
         self.rmz = rot_mat_z
         trans_mat = Mat4.from_translation(Vec3(*self.pos))
+        tilt = getattr(self, 'fly_tilt', None)
+        if tilt is not None:
+            pitch, roll, yaw = tilt
+            to_fly = Mat4.from_rotation(angle=-yaw, vector=Vec3(0, 1, 0))
+            from_fly = Mat4.from_rotation(angle=yaw, vector=Vec3(0, 1, 0))
+            return (from_fly @ Mat4.from_rotation(angle=pitch, vector=Vec3(1, 0, 0))
+                    @ Mat4.from_rotation(angle=roll, vector=Vec3(0, 0, 1)) @ to_fly @ rot_mat_y @ trans_mat)
+        if getattr(self, 'observer_frame', False):
+            return rot_mat_x @ rot_mat_y @ rot_mat_z @ trans_mat
+        return trans_mat @ rot_mat_z @ rot_mat_y @ rot_mat_x
 
+    def set_state(self):
+        glEnable(GL_DEPTH_TEST)
         self.shader_program.use()
-        self.shader_program["model"] = trans_mat @ rot_mat_z @ rot_mat_y @ rot_mat_x
+        self.shader_program["model"] = self.model_matrix()
 
     def unset_state(self):
         self.shader_program["model"] = Mat4()
@@ -843,9 +888,11 @@ class Points(Movable_Color):
 
     """
 
-    def __init__(self, window, num=1000, colors=None, pt_size=1,
+    def __init__(self, window, num=1000, colors=None, pt_size=2,
                  verts=None, extent=None, add=False):
-        """This is here"""
+        """pt_size is the size of a point in pixels. It is 2 if nothing
+        is said, which is what every point was drawn at before the
+        size was passed on to the shader."""
         # super(Points, self).__init__(window)
         self.pt_size = pt_size
         self.num = num
@@ -916,8 +963,8 @@ class Points(Movable_Color):
 
     def set_state(self):
         super().set_state()
-        ### I need to rewrite the shader to get point size working
-        # glPointSize(self.pt_size)
+        # the size of the points, which the vertex shader takes (see vertex_source_c)
+        self.shader_program['pt_size'] = float(self.pt_size)
 
 
 
@@ -1569,7 +1616,7 @@ class Dot_Cohere_Sph(Movable_Color):
 
     def print_active_region_azel(self):
         active_region = [region for region in self.regions if region['active']][0]
-        print(f'azimuth = {active_region['azimuth']}, elevation = {active_region['elevation']}')
+        print(f"azimuth = {active_region['azimuth']}, elevation = {active_region['elevation']}")
 
     def increment_region(self):
         """Add one to the region index"""
@@ -2071,3 +2118,238 @@ class Deadleaf():
             leaf.inc_ry(mot[1])
             leaf.inc_rz(mot[2])
 
+
+
+fragment_source_ta = """#version 330 core
+in vec2 TexCoords;
+out vec4 FragColor;
+uniform sampler2D texture1;
+
+void main()
+{
+    FragColor = texture(texture1, TexCoords);
+    // fully transparent texels leave the depth buffer alone, so
+    // whatever is behind them still gets drawn
+    if (FragColor.a < 0.004) discard;
+}
+"""
+
+
+class Quad_image(Movable):
+    """A patch of a sphere centered on the observer, with an RGBA
+    image mapped onto it, for wrap around backgrounds and bars that
+    rotate in closed loop. Ported from the Quad_image of magnocube.
+
+    The patch spans the azimuths left to right and the elevations
+    bottom to top, given in radians as in magnocube, where azimuth 0
+    is straight ahead and positive azimuths are to the right. It is
+    split into xdivs by ydivs flat quads at the distance dist. As with
+    any Movable, the angles for moving it (set_ry and so on) are in
+    degrees.
+
+    The image is an array with the shape (xres, yres, 4), uint8. The
+    first axis runs from the bottom to the top of the patch and the
+    second from its left to its right edge. Texels with an alpha of 0
+    are not drawn at all, so an image can mask out part of the patch.
+    When images overlap, give the one in front the higher order.
+
+    rate and fast are accepted for compatibility and not used.
+
+    """
+
+    def __init__(self, window, rate=120., xres=64, yres=64, fast=True,
+                 dist=1., left=-np.pi, right=np.pi, bottom=-np.pi, top=np.pi,
+                 xdivs=10, ydivs=1, image=None, add=False, order=0):
+        self.rate, self.fast = rate, fast
+        self.xext = right - left
+        self.yext = top - bottom
+        # one vertex for each node of the azimuth by elevation grid
+        xangs = np.linspace(left, right, xdivs + 1)
+        yangs = np.linspace(bottom, top, ydivs + 1)
+        xgrid, ygrid = np.meshgrid(xangs, yangs, indexing='ij')
+        verts = np.array([dist * np.sin(xgrid) * np.cos(ygrid),
+                          dist * np.sin(ygrid),
+                          -dist * np.cos(xgrid) * np.cos(ygrid)]).reshape(3, -1)
+        ugrid, vgrid = np.meshgrid(np.linspace(0, 1, xdivs + 1),
+                                   np.linspace(0, 1, ydivs + 1), indexing='ij')
+        self.tex_coords = np.array([ugrid, vgrid], dtype='f4').reshape(2, -1)
+        # and two triangles for each quad of the grid
+        vert_inds = []
+        for xi in range(xdivs):
+            for yi in range(ydivs):
+                v00 = xi * (ydivs + 1) + yi
+                v01 = v00 + 1
+                v10 = (xi + 1) * (ydivs + 1) + yi
+                v11 = v10 + 1
+                vert_inds.extend([v00, v01, v11, v11, v10, v00])
+
+        super().__init__(window, GL_TRIANGLES, verts, vert_inds, order=order)
+
+        self.frame_ind = 0
+        self.num_frames = 1
+        self.xres, self.yres = xres, yres
+        self.data = np.zeros((self.xres, self.yres, 4), dtype='ubyte')  # include the alpha channel
+        self.image = None
+        self.texture = None
+
+        self.vert_shader = Shader(vertex_source_t, 'vertex')
+        self.frag_shader = Shader(fragment_source_ta, 'fragment')
+        self.shader_program = ShaderProgram(self.vert_shader, self.frag_shader)
+
+        # this is to allow updating all vpblock (view and projection
+        # for each viewport) with just one call in windows.py
+        block_name = 'vpBlock'
+        block_index = glGetUniformBlockIndex(self.shader_program.id, block_name.encode('utf-8'))
+        glUniformBlockBinding(self.shader_program.id, block_index, 0)
+
+        if image is not None:
+            if isinstance(image, str):
+                self.load_image(image)
+            else:
+                self.set_image(image)
+
+        if add: self.add()
+
+    def _update_texture(self):
+        """Put self.image into the texture, making a new texture only
+        when the image size changes"""
+        self.window.switch_to()
+        if (self.texture is None
+                or self.texture.width != self.image.width
+                or self.texture.height != self.image.height):
+            self.texture = self.image.get_texture()
+        else:
+            self.texture.blit_into(self.image, 0, 0, 0)
+
+    def set_image(self, data):
+        """Set the image with a rows by columns by 4 (RGBA) uint8
+        array. Rows go from the bottom to the top of the patch,
+        columns from its left to its right edge."""
+        data = np.ascontiguousarray(data, dtype='ubyte')
+        if 'original_data' not in dir(self):
+            self.original_data = data
+        self.data = data
+        rows, cols = data.shape[:2]
+        self.image = pyglet.image.ImageData(cols, rows, 'RGBA', data.tobytes())
+        self._update_texture()
+
+    def load_image(self, filename):
+        """Use an image file for the image"""
+        self.image = pyglet.image.load(filename)
+        self.window.switch_to()
+        self.texture = self.image.get_texture()
+
+    def _new_image(self, values):
+        """Make an opaque gray image from one value for each column,
+        and use it as the new original for blur_image and
+        set_contrast"""
+        data = np.zeros((self.xres, self.yres, 4), dtype='ubyte')
+        data[:, :, :3] = np.asarray(values)[None, :, None]
+        data[:, :, 3] = 255  # alpha channel
+        self.original_data = data
+        return data
+
+    def gradient_image(self, start=0, stop=255):
+        """A gradient of intensity from the left to the right edge"""
+        data = self._new_image(np.linspace(start, stop, self.yres))
+        self.set_image(data)
+
+    def sin_image(self, cycles=5, c=1, phi_i=0.):
+        """A vertical sinusoidal grating with contrast c and initial
+        phase phi_i. As in magnocube, cycles is the number of cycles
+        in a full turn (360 degrees) of azimuth."""
+        data = self._new_image(127 + 127 * c * np.sin(
+            phi_i + cycles * np.linspace(0, self.xext, self.yres)))
+        self.set_image(data)
+
+    def sin_image_blue(self, cycles=5, c=1, phi_i=0.):
+        """As sin_image, but only in the blue channel"""
+        data = self._new_image(127 + 127 * c * np.sin(
+            phi_i + cycles * np.linspace(0, self.xext, self.yres)))
+        data[:, :, :2] = 0
+        self.set_image(data)
+
+    def next_frame(self, inc=1):
+        self.frame_ind = np.mod(self.frame_ind + inc, self.num_frames)
+
+    def blur_image(self, std, contrast=1):
+        """Blur the original image with a gaussian of standard
+        deviation std (in texels), keeping its range of intensities."""
+        from scipy import ndimage
+        if isinstance(std, list):
+            std = std[0]
+        if 'original_data' not in dir(self):
+            self.original_data = self.data
+        new_data = np.copy(self.original_data)
+        if std > 0:
+            # replace the image with the blurred version
+            new_data = new_data.astype(float)
+            blurred_channels = []
+            for channel in new_data.transpose(2, 0, 1):
+                mean_resp = channel.mean()
+                blurred = ndimage.gaussian_filter(channel - mean_resp, std, mode='wrap') + mean_resp
+                blurred_channels += [blurred]
+            mean_vals = np.array(blurred_channels).transpose(1, 2, 0)
+            mean_vals = np.round(mean_vals).astype('uint8')
+            # rescale to the range of the original with a lookup table
+            minimum, maximum = self.original_data[..., :3].min(), self.original_data[..., :3].max()
+            look_up = np.zeros(256, dtype='uint8')
+            look_up[mean_vals.min():mean_vals.max()] = np.round(
+                np.linspace(minimum, maximum, mean_vals.max() - mean_vals.min())).astype('uint8')
+            new_data = np.copy(mean_vals)
+            new_data[..., :3] = look_up[mean_vals[..., :3]]
+        self.set_image(new_data)
+
+    def set_contrast(self, contrast):
+        """Render the original image at an arbitrary contrast. As in
+        magnocube, the alpha channel is scaled along with the colors,
+        so at lower contrasts the image also lets some of the
+        background through."""
+        if contrast != 1:
+            if 'original_data' not in dir(self):
+                self.original_data = self.data
+            # make a lookup table for the provided contrast
+            minimum = 255 * (1 - contrast) / 2
+            maximum = 255 - minimum
+            look_up = np.linspace(minimum, maximum, 256).astype('uint8')
+            # replace with the looked up numbers
+            new_data = look_up[self.original_data]
+            self.set_image(new_data)
+
+    def add(self):
+        """Use the shader program to add the indexed vertex list to
+        the window's batch"""
+        self.window.switch_to()
+        if self.texture is None:
+            self.set_image(self.data)
+
+        self.vl = self.shader_program.vertex_list_indexed(
+            count=self.num,
+            mode=self.gl_type,
+            indices=self.vert_inds,
+            batch=self.window.batch,
+            group=self,
+            vertices=('f', self.verts.T.flatten()),
+            tex_coords=('f', self.tex_coords.T.flatten())
+        )
+
+        self.visible = True
+
+    def set_state(self):
+        glDepthMask(GL_TRUE)
+        glActiveTexture(GL_TEXTURE0)
+        glBindTexture(self.texture.target, self.texture.id)
+
+        super().set_state()
+
+    def unset_state(self):
+        super().unset_state()
+
+    def __hash__(self):
+        return hash(id(self))
+
+    def __eq__(self, other):
+        return id(self) == id(other)
+
+    def __repr__(self):
+        return '%s' % (self.__class__.__name__)

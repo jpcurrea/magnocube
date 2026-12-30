@@ -1,0 +1,11 @@
+motion_bar_revolving.json
+1. FILE: old_6/motion_bar_revolving_exp.pyx (the only one; .pyx: not loaded). motion_bar_revolving_starts_exp.py is its successor (10 s tests, the bar drawn as a piece of the background), with its own description.
+2. FRAME RATE: 120 (line 34). TESTS: old 144 (2 gains of the background x 3 velocities of it x 12 starts x 2 velocities of the bar), description 144, same order.
+3. EXACT: bg: 128 random stripes in the blue, radius 2, from -36 to 36; the gains -1 and 0 and the velocities -135, 0, 135 deg/s of bg; the bar in open loop (gain 0) at -180 or 180 deg/s from the starts 0 to 330 by 30; 3 s; black background; far 3.
+4. APPROXIMATE:
+   - the stripes of the bar are cut from the m-sequence of bg; lines 81-84 take them from a second one (mseq2). A window is `of` a cylinder, so a second sequence needs a second cylinder that no test shows. build.py: patterns that are not stimuli (a "patterns" part that a window can be of).
+5. MISSING: none.
+6. BUGS (the description is what the script evidently means):
+   - lines 85-97: the front cylinder is opaque all the way around (line 86) with a second random pattern in the blue (line 87), and columns 26 to 37 are set to 255 in all four channels (line 97; line 96, which set the alpha there alone, is commented out). As run: a white bar 33.75 degrees wide at 90 degrees inside a second random pattern that hides the background entirely, the two revolving as one; the gain and the velocity of the background change nothing that is seen. Description: what line 1 and the stored bar_vals say, a motion defined bar: a piece of random stripes 30 degrees wide at 90 degrees in front of the background, as in motion_bar_revolving_starts.
+     As run can be described with two cylinders (random_stripes, and a white bar in front) that are given the same motion; since vary cannot give one value to two stimuli, that takes 144 groups of one test. build.py: a stimulus that rides with another (shares its virtual object).
+   - docstring lines 5-8 (4 starts, 7 velocities, the bar still for 1 s) do not fit the code (12 starts, 3 and 2 velocities, the bar moves from the first frame).

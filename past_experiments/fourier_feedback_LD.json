@@ -1,0 +1,94 @@
+{
+ "name": "fourier feedback",
+ "about": "A bar that is a piece of the background of random stripes (128 stripes), so that it only shows when one of them moves. Bar and background are each in closed or open loop. The bar starts at one of 12 azimuths, stands still for 2 s and then swings as a triangle wave, 15 degrees to either side at 2 Hz, for 4 s. Then the background alone, swinging the same way.",
+ "duration": 6,
+ "far": 3,
+ "background": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "stimuli": [
+  {
+   "name": "bg",
+   "kind": "cylinder",
+   "dist": 2,
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "random_stripes",
+    "length": 128
+   }
+  },
+  {
+   "name": "bar",
+   "kind": "cylinder",
+   "order": 1,
+   "bottom": -36,
+   "top": 36,
+   "color": "blue",
+   "pattern": {
+    "kind": "window",
+    "of": "bg",
+    "width": 30,
+    "center": 90
+   }
+  }
+ ],
+ "tests": [
+  {
+   "about": "the bar swings on the background",
+   "vary": {
+    "bar.start": [
+     0,
+     30,
+     60,
+     90,
+     120,
+     150,
+     180,
+     210,
+     240,
+     270,
+     300,
+     330
+    ],
+    "bar.gain": [
+     -1,
+     0
+    ],
+    "bg.gain": [
+     -1,
+     0
+    ]
+   },
+   "fixed": {
+    "bar.wave": {
+     "kind": "triangle",
+     "amplitude": 15,
+     "frequency": 2,
+     "delay": 2
+    }
+   }
+  },
+  {
+   "about": "the background alone swings",
+   "vary": {
+    "bg.gain": [
+     -1,
+     0
+    ]
+   },
+   "fixed": {
+    "bg.wave": {
+     "kind": "triangle",
+     "amplitude": 15,
+     "frequency": 2,
+     "delay": 2
+    }
+   }
+  }
+ ]
+}

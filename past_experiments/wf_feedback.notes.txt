@@ -1,0 +1,11 @@
+wf_feedback.json
+1. FILE: old_6/wf_feedback_exp.py (the only one).
+2. FRAME RATE: 120 (line 35: 720 frames). TESTS: old 36 (9 gains x 4 motions), description 36, same order.
+3. EXACT: bg: 128 random stripes in the blue, radius 2, from -36 to 36; the gains -4, -2, -1, -.5, 0, .5, 1, 2, 4; still for 208 frames = 1.733 s (lines 65-67: start_frame = 720 - 2 ** 9), then 512 frames of: a triangle of 15 degrees at 2 Hz; a sawtooth of 15 degrees at 4 Hz that falls, from +7.5; one that rises, from -7.5 (lines 78-80); black background; far 3; 6 s.
+   The random walk (lines 106-109): the running sum of hc.tools.mseq(2, 9) (its defaults: shift 1, sequence 1), brought to reach 15 degrees at its furthest, with a 0 put in front. That is the wave 'walk' with power 9 and "shift": 1, and with a delay of 209 frames (1.7416666666666667 s) where the other three motions have 208, because of that 0 in front (checked: the same angle on all 720 frames, within 2e-15 degrees).
+4. APPROXIMATE: none.
+5. MISSING: none.
+6. BUGS:
+   - line 53: order = math.ceil(np.log2(width) lacks its closing bracket: the script cannot load as it is.
+   - line 75: ts = linspace(0, 6, 720) takes the end point in: the waves ran at 2.003 and 4.006 Hz. Description: 2 and 4 Hz (0.7 degrees apart at most for the triangle; the sawtooths jump one frame apart near the end).
+   - the docstring (lines 1-7) is of another experiment (a bar, a blur).
