@@ -1901,12 +1901,22 @@ type the number of an experiment to run it, a to abort, f to flash the patch, q 
 
 Type `1` to run the first experiment, `a` to stop it, `f` to flash the
 patch for the photodiode, `q` to quit. Several descriptions can be given;
-each gets a number.
+each gets a number. A folder stands for every json file in it, and one
+of those that a page cannot show is left out with a line that says why:
+```
+python run_web.py web_experiments past_experiments\facilitation_phone.json
+```
+`batch\phone.bat` and `batch\phone_usb.bat`, started without a
+description, load every experiment for the phone this way: those of
+`web_experiments`, and `facilitation_phone` and `mseq_test_phone` of
+`past_experiments`, the two that were run on the phone before.
 
 The experiments are descriptions: the json files that `holocore.build`
-reads and that the builder window (`run_gui.py --build`) writes. Three
-examples are in `web_experiments`: `revolving_bar.json`,
-`saccade_gain.json` and `starfield.json`.
+reads and that the builder window (`run_gui.py --build`) writes. Those
+in `web_experiments` are for the phone: three examples
+(`revolving_bar.json`, `saccade_gain.json`, `starfield.json`) and
+`spot_lattice_phone.json`. A description that you save into that folder
+is in the list the next time a batch file is started.
 
 | option | what it does |
 |---|---|

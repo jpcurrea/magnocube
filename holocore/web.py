@@ -1890,6 +1890,24 @@ def fine_timer(on):
             pass
 
 
+def description_files(names):
+    """The json files of the experiments to load, as (file, named)
+    pairs: each name as it is, and for a folder every json file in it,
+    in the order of their names. named is False for a file that came
+    with a folder: main leaves out one of those that a page cannot
+    show, and stops for one that was named."""
+    out = []
+    for name in names:
+        if os.path.isdir(name):
+            found = sorted(fn for fn in os.listdir(name) if fn.lower().endswith('.json'))
+            if not found:
+                print(f"web         - no json files in {name}")
+            out += [(os.path.join(name, fn), False) for fn in found]
+        else:
+            out.append((name, True))
+    return out
+
+
 def main(argv=None):
     import argparse
     parser = argparse.ArgumentParser(
@@ -1897,7 +1915,9 @@ def main(argv=None):
         description="Show experiments on a phone or another device with a browser, in closed loop "
                     "with the fly that this computer tracks. See 'Stimulus on a phone' in the README.")
     parser.add_argument('descriptions', nargs='+',
-                        help="the experiments: json files as holocore.build and the builder window make them")
+                        help="the experiments: json files as holocore.build and the builder window make them, "
+                             "or folders, for every json file in them (one that a page cannot show is left "
+                             "out, with a line that says why)")
     parser.add_argument('--camera', default='none',
                         help="'none' (the default) for a fly that is held still, without a camera: the "
                              "heading is then 0 and no video is stored. 'auto' for the first camera that "
@@ -1964,13 +1984,20 @@ def main(argv=None):
         if args.replay:
             recorder.replay_from(args.replay)
     shows = []
-    for fn in args.descriptions:
+    for fn, named in description_files(args.descriptions):
         with open(fn, 'r', encoding='utf-8') as file:
             spec = json.load(file)
         if recorder.active:
             # the patterns and the dots are made now, from this seed
             recorder.seed_load(os.path.splitext(os.path.basename(fn))[0])
-        show = Show(spec, fn, freq=args.freq)
+        try:
+            show = Show(spec, fn, freq=args.freq)
+        except Exception as err:
+            if named:
+                raise
+            # one of a folder that a page cannot show: the others still run
+            print(f"left out    - {os.path.basename(fn)}: {err}")
+            continue
         if args.no_record:
             show.store = False
         shows.append(show)

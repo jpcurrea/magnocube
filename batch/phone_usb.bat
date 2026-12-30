@@ -14,7 +14,9 @@ rem line with more options, as for phone.bat:
 rem   phone_usb.bat web_experiments\starfield.json --camera auto
 rem No camera is used unless --camera names one (auto, dummy, a video
 rem file): the fly is held still and the heading is 0.
-rem Without a description it shows the revolving bar to a synthetic fly.
+rem Without a description it loads every experiment for the phone: those
+rem of web_experiments and the two that were run on the phone before
+rem (facilitation and the m-sequence test). Type a number to run one.
 setlocal
 cd /d "%~dp0.."
 set "PY=.venv\Scripts\python.exe"
@@ -33,12 +35,12 @@ echo.
 echo The phone is connected by USB. Open this address in its browser:
 echo     http://localhost:%PORT%/
 echo.
-rem PLACEHOLDER(user): what this starts when nothing is given is my choice
+rem a folder stands for every json file in it
 if "%~1"=="" goto none
 "%PY%" run_web.py %* --port %PORT% --local
 goto done
 :none
-"%PY%" run_web.py web_experiments\revolving_bar.json --camera dummy-saccades --port %PORT% --local
+"%PY%" run_web.py web_experiments past_experiments\facilitation_phone.json past_experiments\mseq_test_phone.json --port %PORT% --local
 goto done
 :noadb
 echo.
