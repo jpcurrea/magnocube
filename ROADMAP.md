@@ -162,8 +162,27 @@ text of the settings file that it writes (`web.config`), and one in
 - [ ] `linear` or `nearest` for `texture_filter`. Linear is what the rig
   does. On a screen with many more pixels than the pattern has columns it
   makes the edges of a bar soft over about one column.
-- [ ] What `batch/phone.bat` starts when nothing is given (now the revolving
-  bar with a synthetic fly).
+- [ ] What `batch/phone.bat` starts when nothing is given (now every
+  description in `web_experiments` and two of `past_experiments`, with no
+  camera).
+- [ ] **The brightness of the phone screen** (built on 2026-12-30, after
+  the fold looked lighter and the slanted parts dimmer): the page can dim
+  a band along the crease and even out the falloff with the slant ("The
+  brightness of the screen" in the README; `skew_power`, `skew_angle`,
+  `crease_depth`, `crease_width`, `crease_at` under a screen in
+  `web.config`, or typed as `s ...` and `c ...` while the program runs).
+  All off until set. `PLACEHOLDER(user)` in the settings that
+  `holocore/web.py` writes: the 5 numbers, found with a camera at a fixed
+  exposure or a light meter where the fly is. Checked in a browser on this
+  computer only. Open:
+  - the real curve of the screen against the slant, measured, in place of
+    the cosine to a power (a table of angles and brightness would be a
+    small change);
+  - whether the spot lattice should leave out the places on the fold
+    (azimuth 0) for the lowest contrasts, where the correction and the
+    contrast are of the same size, or mark them in the analysis;
+  - light of one half reflected in the other, which no correction of a
+    place can remove.
 
 ### 7. Choices that have no mark in a file
 

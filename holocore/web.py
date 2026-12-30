@@ -169,6 +169,26 @@ every = 0
 # where the fly is (phone_viewport_alt.config, from 2024-10-31).
 [screen fold]
 viewports = phone_viewport_alt.config
+# The brightness of the screen itself, made even. Any screen can have
+# these 5 lines. PLACEHOLDER(user): all 5 are found by looking, or better
+# with a camera or a light meter where the fly is (see the README).
+# A screen is dimmer where it is seen at a slant. skew_power says how
+# much: its light goes with the cosine of the slant to that power. 0
+# is for a screen that looks the same from every side, and leaves the
+# picture as it is. Every part of the picture is brought to what the
+# part at a slant of skew_angle degrees shows: less slanted parts are
+# dimmed, more slanted ones made lighter, as far as white goes.
+skew_power = 0
+skew_angle = 45
+# A band along the fold, which is seen head on and so looks lighter.
+# crease_depth is the part of the light that is taken away in the
+# middle of the band (0 for no band, less than 0 to add light),
+# crease_width how wide it is (the standard deviation of a bell curve)
+# and crease_at where its middle is, both as parts of the width of the
+# page.
+crease_depth = 0
+crease_width = 0.01
+crease_at = 0.5
 
 # Or one flat screen, given by its size and its place.
 # pan, tilt and dutch are those of a viewport in the viewport config
@@ -191,6 +211,51 @@ scale_x = 1
 
 
 # ------------------------------------------------------------- settings
+# what a screen has for its own brightness, when its section says nothing
+SHADE_DEFAULTS = {'skew_power': 0., 'skew_angle': 45., 'crease_depth': 0., 'crease_width': .01, 'crease_at': .5}
+
+
+def check_shade(shade, where='the brightness of a screen'):
+    """The numbers for the brightness of a screen, checked.
+
+    Parameters
+    ----------
+    shade : dict
+        Any of skew_power, skew_angle, crease_depth, crease_width and
+        crease_at (see the settings file). The others get the values
+        that leave the picture as it is.
+    where : str
+        What to call it in an error.
+
+    Returns
+    -------
+    shade : dict
+        All 5, as floats.
+    """
+    unknown = sorted(key for key in shade if key not in SHADE_DEFAULTS)
+    if unknown:
+        raise ValueError(f"{where}: there is no {', '.join(unknown)}, only {', '.join(SHADE_DEFAULTS)}")
+    out = dict(SHADE_DEFAULTS)
+    for key, val in shade.items():
+        try:
+            out[key] = float(val)
+        except (TypeError, ValueError):
+            raise ValueError(f"{where}: {key} is a number, not {val!r}") from None
+        if not np.isfinite(out[key]):
+            raise ValueError(f"{where}: {key} is a number, not {val!r}")
+    if not 0. <= out['skew_power'] <= 10.:
+        raise ValueError(f"{where}: skew_power is from 0 (the picture as it is) to 10")
+    if not 0. <= out['skew_angle'] < 90.:
+        raise ValueError(f"{where}: skew_angle is in degrees, from 0 to less than 90")
+    if not -1. <= out['crease_depth'] < 1.:
+        raise ValueError(f"{where}: crease_depth is a part of the light, from -1 to less than 1 (0 for no band)")
+    if not 0. < out['crease_width'] <= 1.:
+        raise ValueError(f"{where}: crease_width is a part of the width of the page, more than 0")
+    if not 0. <= out['crease_at'] <= 1.:
+        raise ValueError(f"{where}: crease_at is a part of the width of the page, from 0 to 1")
+    return out
+
+
 def read_settings(fn):
     """Read the settings file, making it with the defaults if there is none.
 
@@ -206,7 +271,8 @@ def read_settings(fn):
         dict of the screens by name, in the order of the file. A
         screen is a dict of the numbers of one flat screen, or, with
         viewports = a file, {'viewports': the file, 'layout': what
-        read_layout made of it}.
+        read_layout made of it}. Either kind also has 'shade': the
+        numbers for its own brightness (see check_shade).
     """
     if not os.path.exists(fn):
         with open(fn, 'w', encoding='utf-8', newline='\n') as file:
@@ -243,6 +309,8 @@ def read_settings(fn):
         if section.startswith('screen'):
             name = section[len('screen'):].strip() or 'screen'
             given = dict(parser[section])
+            shade = check_shade({key: given.pop(key) for key in SHADE_DEFAULTS if key in given},
+                                f"{fn}: [{section}]")
             if given.get('viewports', '').strip():
                 # the views of a viewport config file
                 others = sorted(key for key in given if key != 'viewports')
@@ -250,7 +318,7 @@ def read_settings(fn):
                     raise ValueError(f"{fn}: [{section}] takes its views from a file, so it cannot also have "
                                      f"{', '.join(others)}")
                 layout_fn = find_file(given['viewports'].strip(), folder)
-                out['screens'][name] = {'viewports': layout_fn, 'layout': read_layout(layout_fn)}
+                out['screens'][name] = {'viewports': layout_fn, 'layout': read_layout(layout_fn), 'shade': shade}
                 continue
             vals = dict(default_screen)
             vals.update(given)
@@ -258,10 +326,12 @@ def read_settings(fn):
             unknown = sorted(key for key in vals if key not in default_screen)
             if unknown:
                 raise ValueError(f"{fn}: [{section}] has {', '.join(unknown)}, and a screen has "
-                                 f"{', '.join(default_screen)} or viewports")
+                                 f"{', '.join(default_screen)} or viewports, and {', '.join(SHADE_DEFAULTS)}")
             out['screens'][name] = {key: float(val) for key, val in vals.items()}
+            out['screens'][name]['shade'] = shade
     if not out['screens']:
         out['screens']['front'] = {key: float(val) for key, val in default_screen.items()}
+        out['screens']['front']['shade'] = dict(SHADE_DEFAULTS)
     return out
 
 
@@ -448,6 +518,63 @@ def screen_views(screen, far=5.):
             view['pan'], view['tilt'], view['dutch'])
         views.append({'name': view['name'], 'rect': list(view['rect']), 'matrix': matrix})
     return views
+
+
+def screen_shade(screen):
+    """The brightness corrections of a screen, for its page.
+
+    A flat screen is seen head on at the point nearest to the fly, and
+    at a slant everywhere else: at the tangents (x, y) from that point
+    the cosine of the slant is 1 / sqrt(1 + x^2 + y^2). The page works
+    that out for each pixel from the tangents at the edges of a view.
+
+    Parameters
+    ----------
+    screen : dict
+        A screen of the settings (see read_settings).
+
+    Returns
+    -------
+    shade : dict
+        crease: at, width and depth of the band. skew: power, and
+        cosine, that of the slant that all is brought to. views: for
+        each view its rect (parts of the page) and tan: the tangents
+        at its left, right, bottom and top edge, as the page shows it.
+    """
+    vals = screen.get('shade', SHADE_DEFAULTS)
+    views = []
+    if 'layout' in screen:
+        for view in screen['layout']['views']:
+            left, right, bottom, top, near = [float(val) for val in view['frustum'][:5]]
+            # a mirrored view shows its right edge on the left
+            if view['scale'][0] < 0:
+                left, right = right, left
+            if view['scale'][1] < 0:
+                bottom, top = top, bottom
+            views.append({'rect': list(view['rect']), 'tan': [left / near, right / near, bottom / near, top / near]})
+    else:
+        dist = float(screen['distance_mm'])
+        half_w, half_h = screen['width_mm'] / 2., screen['height_mm'] / 2.
+        left, right = (-half_w - screen['center_x_mm']) / dist, (half_w - screen['center_x_mm']) / dist
+        if screen.get('scale_x', 1.) < 0:
+            left, right = right, left
+        views.append({'rect': [0., 0., 1., 1.],
+                      'tan': [left, right, (-half_h - screen['center_y_mm']) / dist,
+                              (half_h - screen['center_y_mm']) / dist]})
+    return {'crease': {'at': vals['crease_at'], 'width': vals['crease_width'], 'depth': vals['crease_depth']},
+            'skew': {'power': vals['skew_power'], 'cosine': float(np.cos(np.radians(vals['skew_angle'])))},
+            'views': views}
+
+
+def shade_words(vals):
+    """The brightness corrections of a screen in a few words."""
+    parts = []
+    if vals['skew_power'] > 0:
+        parts.append(f"slant power {vals['skew_power']:g}, all brought to {vals['skew_angle']:g} degrees")
+    if vals['crease_depth'] != 0:
+        parts.append(f"crease {'dimmed' if vals['crease_depth'] > 0 else 'lit'} by "
+                     f"{100 * abs(vals['crease_depth']):g}% at {vals['crease_at']:g}, width {vals['crease_width']:g}")
+    return '; '.join(parts) or 'none'
 
 
 def screen_patch(screen, patch):
@@ -1271,6 +1398,7 @@ class Hub():
             client.send({'type': 'hello', 'id': client.number, 'screen': screen, 'time': provenance.clock(),
                          'display': self.settings['display'],
                          'patch': screen_patch(screens[screen], self.settings['patch']),
+                         'shade': screen_shade(screens[screen]),
                          'views': [view['name'] for view in screen_views(screens[screen])],
                          'rate': self.rate, 'codes': {'sample': SAMPLE, 'frames': FRAMES}})
             if self.scene_msg is not None:
@@ -1464,6 +1592,46 @@ class Hub():
                         'flash': self.settings['patch']['frames']})
         self.events.append({'time': now, 'sample': self.seq, 'row': current['row'], 'rule': rule.name,
                             'on': bool(on), 'items': items})
+
+    def set_shade(self, changes):
+        """Change the brightness corrections of the screens that pages
+        are on now (of the first screen with no page), and show the
+        result on those pages at once. Not while an experiment runs:
+        a run has one setting, which its data file keeps.
+
+        Parameters
+        ----------
+        changes : dict
+            Any of the keys of SHADE_DEFAULTS, with the new values. An
+            empty one changes nothing and only says what is set.
+
+        Returns
+        -------
+        done : bool
+            False if an experiment is running, so nothing was changed.
+        """
+        with self.lock:
+            if self.scene_msg is not None:
+                print("web         - an experiment is running: the brightness of a screen is set between experiments")
+                return False
+            screens = self.settings['screens']
+            names = [name for name in screens if any(client.screen == name for client in self.clients)]
+            if not names:
+                names = [next(iter(screens))]
+            # all of it is checked before any of it is changed
+            new = {name: check_shade({**screens[name].get('shade', SHADE_DEFAULTS), **changes}) for name in names}
+            for name in names:
+                screens[name]['shade'] = new[name]
+            for client in self.clients:
+                if client.screen in new:
+                    client.send({'type': 'shade', 'shade': screen_shade(screens[client.screen])})
+        for name in names:
+            print(f"web         - brightness of screen {name}: {shade_words(new[name])}")
+            if changes:
+                print(f"              to keep it, these lines go under [screen {name}] of the settings file:")
+                for key in SHADE_DEFAULTS:
+                    print(f"              {key} = {new[name][key]:g}")
+        return True
 
     def flash(self):
         """Light the patch of every page for a few frames, now."""
@@ -2040,6 +2208,8 @@ def main(argv=None):
                     f"pan {screen['pan']:g}")
         print(f"screen      - {name}{'' if num else ' (the first: a page gets it unless it asks)'}: {what}"
               f"{'' if not num else f'   add ?screen={name} to the address'}")
+        if shade_words(screen['shade']) != 'none':
+            print(f"              its brightness is made even: {shade_words(screen['shade'])}")
     for num, show in enumerate(shows):
         using = ', '.join(name for name, val in show.devices.items() if val)
         print(f"{num + 1}           - {show.name}: {len(show.tests)} test{'s' * (len(show.tests) != 1)}"
@@ -2053,9 +2223,22 @@ def main(argv=None):
                 print(f"web         - gave up waiting for {args.auto} page{'s' * (args.auto != 1)}")
         else:
             print("type the number of an experiment to run it, a to abort, f to flash the patch, q to quit")
+            print("to make the brightness of the screen even: s POWER [ANGLE] for its slant, "
+                  "c DEPTH [WIDTH [AT]] for the crease (s or c alone says what is set)")
             runner = None
             for line in sys.stdin:
                 word = line.strip().lower()
+                parts = word.split()
+                if parts and parts[0] in ('s', 'skew', 'c', 'crease'):
+                    keys = (('skew_power', 'skew_angle') if parts[0] in ('s', 'skew')
+                            else ('crease_depth', 'crease_width', 'crease_at'))
+                    try:
+                        if len(parts) - 1 > len(keys):
+                            raise ValueError(f"{parts[0]} takes {len(keys)} numbers at most: {', '.join(keys)}")
+                        hub.set_shade({key: float(val) for key, val in zip(keys, parts[1:])})
+                    except ValueError as err:
+                        print(f"web         - {err}")
+                    continue
                 if word in ('q', 'quit', 'exit'):
                     break
                 if word in ('a', 'abort'):
@@ -2069,7 +2252,8 @@ def main(argv=None):
                         runner = threading.Thread(target=hub.run, args=(shows[int(word) - 1],), daemon=True)
                         runner.start()
                 elif word:
-                    print("the number of an experiment, a to abort, f to flash the patch, q to quit")
+                    print("the number of an experiment, a to abort, f to flash the patch, q to quit, "
+                          "s or c with numbers for the brightness of the screen")
             hub.abort()
             if runner is not None:
                 runner.join(30)

@@ -58,6 +58,10 @@
     showStatus: !query.has('quiet'), fullGone: false, problems: 0, last: null, snap: false, snapshot: null,
   };
   window.holo = state;      // for looking at it from outside
+  // the brightness corrections of this screen (see screen_shade in
+  // holocore/web.py), and whether this device could not do them
+  state.shade = null;
+  state.shadeFailed = false;
 
   function problem(text) {
     state.problems += 1;
@@ -124,6 +128,127 @@
     precision + 'uniform vec4 u_color; void main() { gl_FragColor = u_color; }',
     ['a_pos', 'u_color']);
   const patchBuffer = gl.createBuffer();
+
+  // ---- the brightness of the screen itself, made even.
+  // With a correction set, a frame is drawn into a picture of the size of
+  // the page, and this program puts that picture on the page, each pixel
+  // with the part of its light that it keeps:
+  // - u_skew (power, cosine): a flat screen is dimmer where it is seen at a
+  //   slant, taken here as the cosine of the slant to a power. A pixel keeps
+  //   (cosine / its own cosine) to that power, so all of the view shows what
+  //   the part at the slant of that cosine shows. u_rect is the view on the
+  //   page and u_tan the tangents at its left, right, bottom and top edge;
+  // - u_crease (at, width, depth): a band along the fold, a bell curve
+  //   across the page that takes away the part depth of the light in its
+  //   middle.
+  // The values of a picture are not light: they follow the sRGB curve. So a
+  // value is turned into light, scaled, and turned back. A screen shows
+  // whole values only, and one step of them is more than 1% of the light,
+  // so the result is rounded up or down by a number that is fixed for each
+  // pixel (interleaved gradient noise): over a few pixels the light is
+  // right, and a smooth slope has no stripes. It does not change in time.
+  const shader = program(
+    'attribute vec2 a_pos; varying vec2 v_uv;\n' +
+    'void main() { gl_Position = vec4(a_pos, 0.0, 1.0); v_uv = 0.5 * a_pos + 0.5; }',
+    precision + 'varying vec2 v_uv; uniform sampler2D u_tex; uniform vec3 u_crease; uniform vec2 u_skew;\n' +
+    'uniform vec4 u_rect; uniform vec4 u_tan;\n' +
+    'vec3 light(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }\n' +
+    'vec3 value(vec3 l) { return mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, l)); }\n' +
+    'void main() { vec3 c = texture2D(u_tex, v_uv).rgb;\n' +
+    '  float d = (v_uv.x - u_crease.x) / u_crease.y;\n' +
+    '  float keep = 1.0 - u_crease.z * exp(-0.5 * d * d);\n' +
+    '  if (u_skew.x > 0.0) { vec2 t = mix(u_tan.xz, u_tan.yw, (v_uv - u_rect.xy) / u_rect.zw);\n' +
+    '    keep *= pow(u_skew.y * sqrt(1.0 + dot(t, t)), u_skew.x); }\n' +
+    '  if (abs(keep - 1.0) < 0.0004) { gl_FragColor = vec4(c, 1.0); return; }\n' +
+    '  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));\n' +
+    '  gl_FragColor = vec4(value(clamp(light(c) * keep, 0.0, 1.0)) + (n - 0.5) / 255.0, 1.0); }',
+    ['a_pos', 'u_tex', 'u_crease', 'u_skew', 'u_rect', 'u_tan']);
+  const shadeBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, shadeBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  let shadeTarget = null;
+
+  function shadeOn() {
+    const shade = state.shade;
+    return !!shade && !state.shadeFailed && (shade.crease.depth !== 0 || shade.skew.power > 0);
+  }
+
+  // The frame that follows is drawn into the picture, if a correction is
+  // set: true then, and shadeEnd puts it on the page
+  function shadeBegin() {
+    if (!shadeOn() || canvas.width < 1 || canvas.height < 1) return false;
+    if (!shadeTarget || shadeTarget.width !== canvas.width || shadeTarget.height !== canvas.height) {
+      if (shadeTarget) {
+        gl.deleteFramebuffer(shadeTarget.frame);
+        gl.deleteTexture(shadeTarget.texture);
+        gl.deleteRenderbuffer(shadeTarget.depth);
+      }
+      const texture = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, canvas.width, canvas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      const depth = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_STENCIL, canvas.width, canvas.height);
+      const frame = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, depth);
+      shadeTarget = {frame: frame, texture: texture, depth: depth, width: canvas.width, height: canvas.height};
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        // this device cannot: the picture is drawn as it is, and the computer is told
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        state.shadeFailed = true;
+        info();
+        return false;
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadeTarget.frame);
+    return true;
+  }
+
+  function shadeEnd() {
+    const shade = state.shade;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.useProgram(shader.id);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadeTarget.texture);
+    gl.uniform1i(shader.u_tex, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, shadeBuffer);
+    gl.enableVertexAttribArray(shader.a_pos);
+    gl.vertexAttribPointer(shader.a_pos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform3f(shader.u_crease, shade.crease.at, Math.max(shade.crease.width, 1e-5), shade.crease.depth);
+    // the whole page with the band of the crease alone, and then each view
+    // again with what its slant asks for besides
+    gl.uniform2f(shader.u_skew, 0, 1);
+    gl.uniform4f(shader.u_rect, 0, 0, 1, 1);
+    gl.uniform4f(shader.u_tan, 0, 0, 0, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (shade.skew.power > 0) {
+      gl.enable(gl.SCISSOR_TEST);
+      gl.uniform2f(shader.u_skew, shade.skew.power, shade.skew.cosine);
+      for (const view of shade.views) {
+        const part = pixels(view.rect);
+        if (part[2] < 1 || part[3] < 1) continue;
+        gl.scissor(part[0], part[1], part[2], part[3]);
+        gl.uniform4f(shader.u_rect, part[0] / canvas.width, part[1] / canvas.height,
+                     part[2] / canvas.width, part[3] / canvas.height);
+        gl.uniform4f(shader.u_tan, view.tan[0], view.tan[1], view.tan[2], view.tan[3]);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      gl.disable(gl.SCISSOR_TEST);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
@@ -302,9 +427,13 @@
     if (!scene) {
       // nothing runs: gray, as the window of the rig is between experiments,
       // with the patch, so that a photodiode can be put on it and tried
+      // The brightness of the screen is made even here too: this plain
+      // gray is what to look at while the numbers for it are found
+      const evened = shadeBegin();
       gl.disable(gl.SCISSOR_TEST);
       gl.clearColor(0.5, 0.5, 0.5, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      if (evened) shadeEnd();
       const shines = state.flashLeft > 0;
       if (shines) state.flashLeft -= 1;
       drawPatch(shines);
@@ -337,6 +466,9 @@
         bg = [ground, ground, ground];
       }
     }
+    // with a correction of the brightness of the screen, all of this is
+    // drawn into a picture first. The patch is drawn after it, as it is
+    const shaded = shadeBegin();
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(bg[0], bg[1], bg[2], 1);
     gl.clearDepth(1);
@@ -438,6 +570,7 @@
     }
     gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, canvas.width, canvas.height);
+    if (shaded) shadeEnd();
     // the patch for the photodiode. In an experiment with a light of its own
     // it shows what the light of the test says: a level, or one for each frame
     // (after one round of a test that lasts just that, dark). Otherwise it is
@@ -521,6 +654,9 @@
       'screen    ' + state.refresh.toFixed(1) + ' frames a second, ' + canvas.width + ' x ' + canvas.height + '\n' +
       'network   ' + state.roundTrip.toFixed(1) + ' ms there and back\n' +
       'heading   ' + (sample ? (sample.smooth * 180 / Math.PI).toFixed(1) + ' deg, ' + age.toFixed(0) + ' ms old' : 'none yet') + '\n' +
+      (state.shadeFailed ? 'this device cannot make the brightness of the screen even\n' :
+       shadeOn() ? 'brightness made even: slant power ' + state.shade.skew.power + ', crease ' +
+                   state.shade.crease.depth + '\n' : '') +
       (state.scene ? state.scene.name + (state.test ? ', ' + state.test.label : '') : 'nothing is running') + '\n' +
       'tap to hide this. It is hidden while an experiment runs';
   }
@@ -555,6 +691,8 @@
       pixel_ratio: window.devicePixelRatio || 1, refresh: state.refresh, renderer: renderer,
       desync_asked: desync, desync: !!(gl.getContextAttributes() || {}).desynchronized,
       upright: canvas.height >= canvas.width,
+      // whether the brightness of the screen is made even on this page
+      shade: state.shadeFailed ? 'failed' : (shadeOn() ? 'on' : 'off'),
       full_screen: !!document.fullscreenElement}));
   }
 
@@ -567,6 +705,7 @@
       state.views = msg.views || [];
       state.display = msg.display;
       state.patch = msg.patch;
+      state.shade = msg.shade || null;
       state.codes = msg.codes;
     } else if (msg.type === 'scene') {
       buildScene(msg);
@@ -589,6 +728,11 @@
         if (item) Object.assign(item, msg.items[name]);
       }
       if (!state.test.light) state.flashLeft = msg.flash || 0;
+    } else if (msg.type === 'shade') {
+      // new numbers for the brightness of the screen, between experiments
+      state.shade = msg.shade;
+      info();
+      showStatus();
     } else if (msg.type === 'flash') {
       state.flashLeft = msg.frames || 1;
       state.flashes += 1;

@@ -1919,7 +1919,9 @@ type the number of an experiment to run it, a to abort, f to flash the patch, q 
 ```
 
 Type `1` to run the first experiment, `a` to stop it, `f` to flash the
-patch for the photodiode, `q` to quit. Several descriptions can be given;
+patch for the photodiode, `q` to quit. `s` and `c` with numbers set the
+brightness corrections of the screen (see "The brightness of the screen"
+below). Several descriptions can be given;
 each gets a number. A folder stands for every json file in it, and one
 of those that a page cannot show is left out with a line that says why:
 ```
@@ -2097,6 +2099,95 @@ every run.
 To use a layout with a `web.config` from before, add the two lines above
 as its first screen. To go back to one flat screen, open the page with
 `?screen=front` or put `[screen front]` first.
+
+#### The brightness of the screen
+
+A phone screen does not look equally bright from every side. Two things
+follow for a fly in front of a folded phone, and the page can make up for
+both. They are off until you give them numbers.
+
+**The slant.** A flat screen is seen head on only at the point nearest to
+the fly, and at a slant everywhere else, where it is dimmer. In the folded
+layout the slant is 0 in the middle of each half, 45 degrees at the fold
+and at the outer edges (at the height of the fly) and 70 degrees in the
+corners. The page takes the light of the screen to fall with the cosine of
+the slant to a power, and lets each pixel keep
+
+    (cos(skew_angle) / cos(its slant)) ^ skew_power
+
+of its light. So the whole picture is brought to what the part at
+`skew_angle` shows: parts that are less slanted are dimmed, and parts that
+are more slanted are made lighter, as far as white goes.
+
+**The crease.** Where the phone folds the screen bends, so a narrow strip
+of it faces the fly while the flat parts next to it are at 45 degrees. The
+strip looks lighter. The page takes away light in a band along it, a bell
+curve across the page: `crease_depth` is the part taken away in the middle
+(0.3 leaves 70 %; less than 0 adds light), `crease_width` its standard
+deviation and `crease_at` its middle, both as parts of the width of the
+page (0.01 is 18 pixels of the folded layout, about 1.2 degrees there).
+If the slant is all there is to it, the depth that fits is
+1 - cos(45 degrees) ^ skew_power: 0.29 for a power of 1, 0.5 for 2.
+
+The 5 numbers go under the screen in `web.config`:
+
+```
+[screen fold]
+viewports = phone_viewport_alt.config
+skew_power = 1
+skew_angle = 45
+crease_depth = 0.29
+crease_width = 0.01
+crease_at = 0.5
+```
+
+A `web.config` from before has no such lines, and then nothing is
+corrected. The numbers above are an example: nobody has measured this
+phone. To find yours, start the program with no experiment running, so
+the page is plain gray (tap the page to hide its words), and type at the
+prompt of the program:
+
+| typed | does |
+|---|---|
+| `s 1.5` | slant: power 1.5 |
+| `s 1.5 60` | and all brought to the part at 60 degrees |
+| `c 0.3` | crease: 30 % of the light taken away in its middle |
+| `c 0.3 0.008 0.502` | and its width and where it is |
+| `s 0`, `c 0` | off |
+| `s` or `c` alone | says what is set |
+
+The page changes at once, and the program prints the 5 lines to put in
+`web.config`. Nothing can be changed while an experiment runs, so a run
+has one setting. The data file keeps it (`settings`, under the screen, as
+`shade`), and `info` of each page says whether the page drew with it
+(`shade`: `on`, `off`, or `failed` on a device that cannot).
+
+What to know before trusting it:
+
+- **Look from where the fly is.** From anywhere else the slants are
+  others. A camera with a fixed exposure, or the sensor of a light meter,
+  at the place of the fly shows what to even out. Your eye next to the rig
+  does not.
+- A screen shows whole values only, and one value near mid gray is 1.7 %
+  of the light. So that a slope has no stripes, the page rounds each pixel
+  up or down by a pattern that is fixed for each pixel and does not change
+  in time: over a few pixels the light is right. An ommatidium of a fly
+  takes in thousands of these pixels. A contrast of a few percent is kept
+  in the mean (checked for the 5 spots of `spot_lattice_phone.json`).
+- White cannot get lighter. With `skew_angle = 45` the corners of the
+  folded layout ask for twice the light at a power of 1: fine for a mid
+  gray background, not for a white bar, which then stays as it is there
+  while the gray next to it is raised. For pictures with white in them use
+  the largest slant of the screen (`skew_angle = 70` here), which dims
+  all the rest, or keep the stimuli out of the corners.
+- The cosine to a power is a stand-in for the real curve of the screen,
+  and the bell curve for the real shape of the crease. Light that one half
+  throws onto the other depends on the picture, and no setting of a place
+  makes up for that. The colour of a slanted screen also shifts a little,
+  which is left alone.
+- The patch for the photodiode is drawn as it is, with no correction.
+- Checked in a browser on this computer against the numbers that the
+  formulas give, pixel by pixel. Not tried on the phone.
 
 #### What a description can hold
 
