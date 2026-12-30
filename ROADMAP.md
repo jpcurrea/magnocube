@@ -413,6 +413,36 @@ or missing. Each could be added:
   test);
 - the key bindings of the old flow scripts (shift ctrl up and down).
 
+### 12. Jamie's newer holocube code (merged on 2026-12-30)
+
+The 11 commits that Jamie's repository had after the copy this work began
+from (up to `c138e06`) are merged in: shared shader programs, a point size
+that works, a scheduler that the drawing of the window can drive, colour
+sequences for the timing dots, the firefly experiment and several fixes.
+The work lives in your magnocube repository, branch `holocube-integration`;
+your account cannot write to Jamie's.
+
+- [ ] **`holocore/launch.py` is a stand-in** (`PLACEHOLDER(user)` at its
+  top). Jamie's `run.py` imports that module and it was never added to
+  the repository, so `run.py` could not start. The stand-in holds the
+  start-up that `run.py` had before. Ask Jamie for the real file.
+- [ ] **Points are 2 pixels unless a size is given**, as they were always
+  drawn before; in Jamie's code the default is now 1. Say which you want.
+- [ ] **The reference light that counts the test number** keeps the
+  pattern of the recordings so far (`build.number_flashes`). Jamie's
+  `tools.test_num_flash` now takes its arguments the other way round,
+  gives colours from 0 to 1 and no longer marks the start and end.
+- [ ] **Three fixes to Jamie's code, to pass on:** `tools.test_bin_flash`
+  returned two names that did not exist; `tools.mseq` with `whichSeq=None`
+  called `np.rand`; `print_keypress_actions` of the control window failed
+  on formatting a function.
+- [ ] **Tell Jamie about this branch.** The control window there has a new,
+  empty `attach_camera`, which is heading where the camera work here
+  already is.
+- Not taken up: Jamie's draw-driven scheduler (`draw_driven=True`) is
+  there and only `run.py` uses it. `run_magno.py` already sets and draws
+  each frame in one step, which comes to the same.
+
 ## On the rig, with a fly
 
 None of this can be done at a desk.

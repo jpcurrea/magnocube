@@ -517,7 +517,8 @@ class Control_Window(pyglet.window.Window):
             keysymbol = key.symbol_string(keypress[0]).lstrip(' _')
             modifiers = key.modifiers_string(keypress[1]).replace('MOD_', '').replace('|', ' ').lstrip(' ')
             num_frames, func, args, kwargs = action
-            print(f'{modifiers:<10} {keysymbol:<6} --- {func:<30}({args}, {kwargs})')
+            func_name = getattr(func, "__name__", repr(func))
+            print(f'{modifiers:<10} {keysymbol:<6} --- {func_name:<30}({args}, {kwargs})')
 
     ##############
     ### ON KEY ###

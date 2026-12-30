@@ -71,18 +71,19 @@ def test_bin_flash(num_frames, num, rest_color=0.0, flash_color=1.0, dist=10):
         synch_seq[i] = rest_val
 
     # make the synch flashes, usually every 10 frames
-    synch_seq[1::dist] = flash_val
-    synch_seq[1] = flash_val
+    for i in range(1, num_frames, dist):
+        synch_seq[i] = flash_val
     synch_seq[-2] = flash_val
-    synch_seq[-1] = flash_val
+    # the last frame returns the flash to its default
+    synch_seq[-1] = rest_val
 
     # now the binary flashes, reversed
     bnum_reverse = np.binary_repr(num)[::-1]
     for i in range(len(bnum_reverse)):
-        if int(bnum_reverse) == 1:
+        if int(bnum_reverse[i]) == 1:
             flash_seq[i * dist + 1] = flash_val
 
-    return s1, s2
+    return synch_seq, flash_seq
 
 
 def test_flash(frame_list, num_frames, color=255):
@@ -491,7 +492,7 @@ def mseq(baseVal, powerVal, shift=1, whichSeq=1):
     ms = np.zeros([bitNum])
 
     if whichSeq == None:
-        whichSeq = np.ceil(np.rand(1) * len(tap))
+        whichSeq = int(np.ceil(np.random.rand() * len(tap))) or 1
     else:
         if (whichSeq > len(tap)) or (whichSeq < 1):
             print(' wrapping arround!')
