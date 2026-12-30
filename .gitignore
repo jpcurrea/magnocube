@@ -9,3 +9,8 @@ test.mp4
 
 # the display settings that the window remembers between runs
 holocube_gui.json
+
+# made by pip install and by building the package
+build/
+dist/
+*.egg-info/

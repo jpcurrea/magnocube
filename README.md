@@ -680,6 +680,42 @@ needed with `--camera dummy`. The live video display and `run_gui.py` need
 `pyqtgraph` and `PyQt5`, and `run_magno.py` runs the experiments without
 them.
 
+### Using the code from an analysis
+The `holocore` package can also be installed, so that an analysis reads
+the recordings with the code that made them, on a computer that has
+nothing of the rig. From a copy of this folder:
+```
+pip install .
+```
+or from another project, without a copy:
+```
+pip install "holocore @ git+https://github.com/jpcurrea/magnocube@holocube-integration"
+```
+This installs `numpy`, `scipy` and `h5py` and nothing that opens a window.
+It needs Python 3.10 or later, and works with numpy 1.26 as well as 2.2.
+These parts can then be imported:
+
+| module | what an analysis gets from it |
+| --- | --- |
+| `holocore.playback` | `Recording(file.h5)`: the tests of a recording, their values, the heading, the wings and the events of every video frame (see [Playing a recording back](#playing-a-recording-back)) |
+| `holocore.provenance` | `python -m holocore.provenance verify file.h5` checks a recording against its seal |
+| `holocore.build` | the descriptions of experiments, and what each test of one shows |
+| `holocore.camera` | the tracking itself: `PixelRing`, `WingTracker`, `KalmanAngle`, `TrackingTrial`, and `Camera` to track a video file again (with `ffmpeg` on the path) |
+| `holocore.old_recordings` | the recordings that magnocube made |
+| `holocore.tools` | m-sequences and the flash sequences |
+
+The stimulus window, the GUI and the devices are extras:
+```
+pip install ".[rig]"        pyglet, pyserial, numpy-stl, pillow, pyqtgraph, PyQt5
+pip install ".[stimulus]"   the stimulus window alone
+pip install ".[gui]"        the window of run_gui.py and the builder
+pip install ".[daq]"        nidaqmx
+```
+`pip install -e ".[rig]"` on the computer of the rig makes edits in this
+folder take effect at once. Nothing has to be installed to run from this
+folder: the two requirements files work as before. A pattern from a
+picture file needs `pillow` in `holocore.build` too.
+
 ### A record of every run
 `run_magno.py` keeps what is needed to show a stimulus again, and to check
 later that the data are the data that were recorded. Nothing has to be added

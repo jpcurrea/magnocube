@@ -1,0 +1,61 @@
+# Makes the holocore package installable, so that an analysis (magno_tracker
+# for one) can import the code that ran the experiment without the rig:
+#
+#   pip install .                 the parts that need no window and no hardware
+#   pip install ".[rig]"          everything for running experiments
+#   pip install -e ".[rig]"       the same, and edits here take effect at once
+#
+# From another project, without a copy of this folder:
+#   pip install "holocore @ git+https://github.com/<owner>/<repository>@<branch>"
+#
+# requirements.txt and requirements-magno.txt still work as before, for
+# running from this folder without installing anything.
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+# PLACEHOLDER(user): the name and the version are first choices. The name
+# is that of the package that is imported.
+name = "holocore"
+version = "0.1.0"
+description = "Visual stimuli for insect flight arenas, with closed loop tracking on a magnetic tether, and the tools to read back what was shown."
+# windows.py uses the match statement
+requires-python = ">=3.10"
+# What the parts for an analysis need, and nothing that opens a window:
+# holocore.build, provenance, playback (reading a recording), camera
+# (the tracking itself), tools, pose_tracker, old_recordings.
+# numpy is not held below or above 2: magno_tracker asks for numpy<2 and
+# requirements.txt, for the rig, for 2.2.
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "h5py>=3.8",
+]
+
+[project.optional-dependencies]
+# the stimulus window: holocore.hc, windows, stimuli, schedulers, control
+stimulus = [
+    "pyglet~=2.1.3",
+    "pyserial~=3.5",
+    "numpy-stl~=2.8.0",
+    "pillow",
+]
+# the window of run_gui.py, the builder and the live video display.
+# PyQt5 5.15.12 crashed under the Microsoft Store Python 3.10 on Windows
+gui = [
+    "pyqtgraph~=0.14.0",
+    "PyQt5==5.15.10",
+]
+# a National Instruments DAQ. The camera needs PySpin, which comes with
+# FLIR's Spinnaker SDK and not from pip; videos need ffmpeg on the path.
+daq = ["nidaqmx"]
+rig = ["holocore[stimulus,gui]"]
+
+[tool.setuptools]
+packages = ["holocore"]
+
+[tool.setuptools.package-data]
+# the page of run_web.py
+holocore = ["web_client/*"]

@@ -439,6 +439,13 @@ your account cannot write to Jamie's.
 - [ ] **Tell Jamie about this branch.** The control window there has a new,
   empty `attach_camera`, which is heading where the camera work here
   already is.
+- [ ] **magno_tracker can now import this code.** `pyproject.toml` makes
+  `holocore` installable without the rig (README, "Using the code from an
+  analysis"). Still to do in magno_tracker itself: list `holocore` as a
+  dependency, and in `TrackingVideo.ring_gui` replace the two lines that
+  add `..\holocube` to the path with `from holocore.camera import Camera`.
+  The name `holocore` and version 0.1.0 are first choices
+  (`PLACEHOLDER(user)` in `pyproject.toml`).
 - Not taken up: Jamie's draw-driven scheduler (`draw_driven=True`) is
   there and only `run.py` uses it. `run_magno.py` already sets and draws
   each frame in one step, which comes to the same.
