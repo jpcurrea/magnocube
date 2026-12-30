@@ -12,7 +12,9 @@ rem
 rem Drag a description (a json file) onto this, or give it on a command
 rem line with more options, as for phone.bat:
 rem   phone_usb.bat web_experiments\starfield.json --camera auto
-rem Without one it shows the revolving bar to a synthetic fly.
+rem No camera is used unless --camera names one (auto, dummy, a video
+rem file): the fly is held still and the heading is 0.
+rem Without a description it shows the revolving bar to a synthetic fly.
 setlocal
 cd /d "%~dp0.."
 set "PY=.venv\Scripts\python.exe"

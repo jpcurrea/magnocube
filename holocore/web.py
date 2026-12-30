@@ -39,8 +39,8 @@ when (saccade, threshold, after, your own) change a gain or show and
 hide a stimulus, as in holocore.build.
 
 The devices of a description: without the camera the heading is 0
-and no video is stored (run_web.py --camera none for a computer that
-has none). The light is the patch of the page, which then shows what
+and no video is stored. That is how run_web.py starts unless --camera
+names one (auto, dummy, dummy-saccades or a video file). The light is the patch of the page, which then shows what
 the light of each test says, for a photodiode. The DAQ records into a
 file of its own and its digital output is high during every test (it
 cannot follow a sequence frame by frame: the page draws those frames,
@@ -1898,10 +1898,11 @@ def main(argv=None):
                     "with the fly that this computer tracks. See 'Stimulus on a phone' in the README.")
     parser.add_argument('descriptions', nargs='+',
                         help="the experiments: json files as holocore.build and the builder window make them")
-    parser.add_argument('--camera', default='auto',
-                        help="'auto' for the first camera that PySpin finds (the default), 'dummy' or "
-                             "'dummy-saccades' for a synthetic fly, the path to a video file, or 'none' for a "
-                             "computer without a camera: the heading is then 0 and no video is stored")
+    parser.add_argument('--camera', default='none',
+                        help="'none' (the default) for a fly that is held still, without a camera: the "
+                             "heading is then 0 and no video is stored. 'auto' for the first camera that "
+                             "PySpin finds, 'dummy' or 'dummy-saccades' for a synthetic fly, or the path to "
+                             "a video file")
     parser.add_argument('--daq', default='dummy',
                         help="the config file of a National Instruments DAQ, like DAQ.ini, for the experiments "
                              "that have the device daq (default: 'dummy', no DAQ)")
@@ -1948,7 +1949,8 @@ def main(argv=None):
     try:
         camera.setup(args.camera)
     except (RuntimeError, FileNotFoundError) as err:
-        sys.exit(f"\n{err}\nFor example: python run_web.py bar.json --camera dummy\n")
+        sys.exit(f"\n{err}\nFor example: python run_web.py bar.json --camera dummy, or without --camera "
+                 f"for no camera\n")
     recorder = provenance.recorder
     if not args.no_record:
         sources = [os.path.abspath(sys.argv[0]), os.path.abspath(args.config), camera.config_fn]

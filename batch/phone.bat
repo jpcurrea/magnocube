@@ -6,7 +6,9 @@ rem
 rem Drag a description (a json file of web_experiments, or one made by
 rem build.bat) onto it, or give it on a command line with more options:
 rem   phone.bat web_experiments\starfield.json --camera auto
-rem Without one it shows the revolving bar to a synthetic fly.
+rem No camera is used unless --camera names one (auto, dummy, a video
+rem file): the fly is held still and the heading is 0.
+rem Without a description it shows the revolving bar to a synthetic fly.
 setlocal
 cd /d "%~dp0.."
 set "PY=.venv\Scripts\python.exe"

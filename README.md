@@ -1721,7 +1721,7 @@ minutes with the rests of 1 s. The lattice stays inside the two halves of
 `phone_viewport_alt.config`, with room for the jitter (3.7 degrees). To
 run it on the phone over USB:
 ```
-batch\phone_usb.bat web_experiments\spot_lattice_phone.json --camera dummy
+batch\phone_usb.bat web_experiments\spot_lattice_phone.json
 ```
 
 The command above writes the script, which reads like the one at the top of
@@ -1867,6 +1867,9 @@ page draws the stimulus with WebGL and applies the closed loop in every
 frame of its screen, from the newest heading that it has. Nothing has to
 be installed on the phone, and nothing new on the computer.
 
+`run_web.py` starts without a camera unless `--camera` names one: the fly
+is then held still, the heading is 0 all through, and no video is stored.
+
 A page draws one flat screen, or several views side by side: the two
 halves of a folded phone, each with the frustum and the pan that it has in
 a viewport config file (see "The folded phone" below).
@@ -1907,7 +1910,7 @@ examples are in `web_experiments`: `revolving_bar.json`,
 
 | option | what it does |
 |---|---|
-| `--camera` | as for `run_gui.py`: `auto`, a camera, a video file, `dummy`, `dummy-saccades` |
+| `--camera` | `none` unless you give one: the fly is held still, the heading is 0 and no video is stored. Otherwise as for `run_gui.py`: `auto`, a camera, a video file, `dummy`, `dummy-saccades` |
 | `--config web.config` | the settings of the page (below) |
 | `--tracking video_player.config` | the tracking settings, the same file as the window uses |
 | `--data data` | the data folder |
@@ -2083,7 +2086,7 @@ Supported:
 - `vary`, `fixed`, `places`, `choose`, groups of `tests`, `rest`, `far`,
   `background` (a colour or a sequence), and a `duration` in seconds or
   `"jitter"`, `"path"` or `"light"`;
-- the devices `camera` (or none: `--camera none`), `wings`, `light` (the
+- the devices `camera` (none unless `--camera` names one), `wings`, `light` (the
   patch in the corner of the page is the reference light, and follows the
   `light` of a test frame by frame), `odor` (the computer opens the
   valves, by its own clock) and `daq` (it records, and its output is high
