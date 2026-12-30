@@ -2746,11 +2746,10 @@ class Experiment():
             elif light['mode'] == 'on' and is_test:
                 starts.append([window.set_ref, index, (255, 255, 255)])
             elif light['mode'] == 'number' and is_test and np.isfinite(num_frames):
-                from holocore import tools
                 # the scheduler takes one entry of an array for each frame
                 # (a flash every 10 frames: no more of them than fit in the test)
                 count = min(number + 1, max((int(num_frames) - 3) // 10 - 1, 0))
-                flashes = np.array([list(col) for col in tools.test_num_flash(count, int(num_frames))])
+                flashes = number_flashes(count, int(num_frames))
                 # the middles start at frame 1, with the flash that marks the start
                 after.append([window.set_ref, index, np.roll(flashes, 1, axis=0)])
             if lit is not None:
@@ -3013,6 +3012,23 @@ CHANGE_KEYS = ('gain', 'shown')
 NUMBER_KEYS = ('gain', 'velocity', 'start', 'delay', 'thrust', 'slip', 'lift', 'direction', 'pitch', 'roll',
                'azimuth', 'elevation', 'blur', 'wingbeat')
 NONE_KEYS = ('gain', 'thrust', 'slip', 'lift')
+
+
+def number_flashes(count, num_frames, dist=10, ends=255, each=96):
+    """The colors of a reference light that counts out a number, one
+    row of red, green and blue (0 to 255) for each frame of a test: a
+    bright green flash on the first frame and on the one before the
+    last, and count dimmer ones in between, dist frames apart from
+    frame 2 * dist on. This is the pattern that tools.test_num_flash
+    made when the recordings so far were taken; that function has
+    since changed, and the pattern is kept here so that a light means
+    the same in old and new recordings."""
+    flashes = np.zeros((int(num_frames), 3), dtype=int)
+    for i in range(int(count)):
+        flashes[(i + 2) * dist, 1] = each
+    flashes[0, 1] = ends
+    flashes[-2, 1] = ends
+    return flashes
 
 
 def a_number(what, val, words=(), none=False):

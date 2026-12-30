@@ -161,12 +161,16 @@ class Scheduler:
         self.test_num = 0  # how many of its tests have run
 
     def start(self, window, control, randomize=True, freq=120, default_rest_time=3, beep_ind=-1, beep_file=None,
-              camera=None):
+              camera=None, draw_driven=False):
         """Start the scheduler (not an experiment). With a camera
         (holocore.camera.Camera) for tracking the heading of a fly,
-        the control window also plots that heading."""
+        the control window also plots that heading. With draw_driven,
+        the window calls show_frame each time it draws, so that one
+        frame of an experiment is one frame of the screen; without it
+        a clock calls show_frame freq times a second."""
         self.freq = freq
         self.camera = camera
+        self.draw_driven = draw_driven
 
         self.window = window
         self.control = control
@@ -205,7 +209,10 @@ class Scheduler:
 
         # now start the frames
         self.test_list = [self.idles[0].rest[0]]
-        pyglet.clock.schedule_interval(self.show_frame, 1. / self.freq)
+        if self.draw_driven:
+            self.window.set_scheduler(self)
+        else:
+            pyglet.clock.schedule_interval(self.show_frame, 1. / self.freq)
 
     def load_dir(self, dir_name='experiments', suffix=('exp.py', 'rest.py')):
         """load a file with experiments and rests"""
@@ -242,7 +249,6 @@ class Scheduler:
                           f"end its script with exp.add()")
 
         for exp_ind, exp in enumerate(self.exps):
-            print(f'{exp_ind=} {exp.name=}')
             self.control.add_button(exp.name, [self.begin_exp, exp_ind],
                                     number=(10,3,exp_ind+1,1),
                                     color_num=(exp_ind, len(self.exps)),

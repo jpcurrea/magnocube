@@ -384,11 +384,11 @@ class Control_Window(pyglet.window.Window):
     controls
 
     """
-    def __init__(self):
+    def __init__(self, vsync=False):
         self.frame = 0
         config = pyglet.gl.Config(sample_buffers=1, samples=4, double_buffer=True, depth_size=24)
         style = pyglet.window.Window.WINDOW_STYLE_DEFAULT
-        super().__init__(style=style, config=config)
+        super().__init__(style=style, config=config, vsync=vsync)
 
         self.disp = pyglet.display.get_display()
         self.screens = self.display.get_screens()  # lists all available monitors explicitly
@@ -516,7 +516,7 @@ class Control_Window(pyglet.window.Window):
         for keypress, action in items:
             keysymbol = key.symbol_string(keypress[0]).lstrip(' _')
             modifiers = key.modifiers_string(keypress[1]).replace('MOD_', '').replace('|', ' ').lstrip(' ')
-            func, args, kwargs = action[0].__name__, action[1], action[2]
+            num_frames, func, args, kwargs = action
             print(f'{modifiers:<10} {keysymbol:<6} --- {func:<30}({args}, {kwargs})')
 
     ##############
@@ -546,6 +546,10 @@ class Control_Window(pyglet.window.Window):
         if (symbol, modifiers) in self.key_actions and self.key_actions[symbol, modifiers][0] == np.inf:
             self.frame_actions.remove(self.key_actions[(symbol, modifiers)])
 
+    def attach_camera(self, cam):
+        self.camera = cam
+
+
 
     def on_draw(self):
         # get the newest value for any graph that follows a source
@@ -565,6 +569,5 @@ class Control_Window(pyglet.window.Window):
         self.frame_actions = [[num_frames - 1, action, args, kwargs]
                               for num_frames, action, args, kwargs
                               in self.frame_actions if num_frames > 1]
-
 
 

@@ -12,6 +12,7 @@ from pyglet.gl import *
 from pyglet.graphics.shader import Shader, ShaderProgram
 from pyglet.math import Mat4, Vec3
 # from pyglet.graphics.vertexdomain import VertexList
+import holocore.tools
 
 import numpy as np
 import stl
@@ -22,86 +23,80 @@ import scipy.stats
 PYGLET_VERSION = pyglet.version
 PYGLET_MAJOR = int(PYGLET_VERSION.split('.')[0])
 
-#
-# vertex_source_i = """#version 330 core
-# layout (location = 0) in vec3 vertices;
-# void main() {
-#     gl_Position = vec4(vertices, 1.0);
-# }"""
-#
-# fragment_source_i = """#version 330 core
-# out vec4 FragColor;
-# void main() {
-#     FragColor = vec4(1.0);
-# }
-# """
 
-vertex_source_c = """#version 330 core
+GLSL_VERSION = "#version 330 core\n"
 
+GLSL_VIEWPORT_AND_MODEL_UNIFORMS = """
+uniform vpBlock {
+    uniform mat4 projection;
+    uniform mat4 view;
+} viewport;
+
+uniform mat4 model;
+"""
+
+GLSL_PROJECT_POSITION = (
+    "viewport.projection * viewport.view * model * vec4(vertices, 1.0)"
+)
+
+
+COLOR_VERTEX_SHADER = GLSL_VERSION + f"""
 layout (location = 0) in vec3 vertices;
 layout (location = 1) in vec4 colors;
 
 out vec4 frag_color;
 
-uniform vpBlock {
-    uniform mat4 projection;
-    uniform mat4 view;
-} viewport;
+{GLSL_VIEWPORT_AND_MODEL_UNIFORMS}
+// the size of points, in pixels: 2 where nothing sets it, as every point was
+// drawn before the size was passed on to the shader
+uniform float point_size = 2.0;
 
-uniform mat4 model;
-// the size of points, in pixels: Points sets it from its pt_size
-uniform float pt_size = 2.0;
-
-void main() {
-    gl_Position = viewport.projection * viewport.view * model * vec4(vertices, 1.0);
-    gl_PointSize = pt_size;
+void main() {{
+    gl_Position = {GLSL_PROJECT_POSITION};
+    gl_PointSize = point_size;
     frag_color = colors;
-}
+}}
 """
 
-fragment_source_c = """#version 330 core
-
+COLOR_FRAGMENT_SHADER = GLSL_VERSION + """
 in vec4 frag_color;
 
 out vec4 FragColor;
 
 void main() {
-    FragColor = vec4(frag_color);  // Just use color
-}"""
+    FragColor = frag_color;
+}
+"""
 
-vertex_source_t = """#version 330 core
 
+TEXTURE_VERTEX_SHADER = GLSL_VERSION + f"""
 layout (location = 0) in vec3 vertices;
 layout (location = 1) in vec2 tex_coords;
 
-out vec2 TexCoords;
+out vec2 frag_tex_coords;
 
-uniform vpBlock {
-    uniform mat4 projection;
-    uniform mat4 view;
-} viewport;
+{GLSL_VIEWPORT_AND_MODEL_UNIFORMS}
 
-uniform mat4 model;
-
-void main() {
-    gl_Position = viewport.projection * viewport.view * model * vec4(vertices, 1.0);
-    TexCoords = tex_coords;
-}
+void main() {{
+    gl_Position = {GLSL_PROJECT_POSITION};
+    frag_tex_coords = tex_coords;
+}}
 """
 
-fragment_source_t = """#version 330 core
-in vec2 TexCoords;
+TEXTURE_FRAGMENT_SHADER = GLSL_VERSION + """
+in vec2 frag_tex_coords;
+
 out vec4 FragColor;
+
 uniform sampler2D texture1;
 
-void main()
-{
-    FragColor = texture(texture1, TexCoords);
+void main() {
+    FragColor = texture(texture1, frag_tex_coords);
 }
 """
 
-vertex_source_l = """#version 330 core
 
+LIGHTED_VERTEX_SHADER = GLSL_VERSION + f"""
 layout (location = 0) in vec3 vertices;
 layout (location = 1) in vec4 colors;
 layout (location = 2) in vec3 normals;
@@ -110,27 +105,19 @@ out vec4 frag_color;
 out vec3 frag_normal;
 out vec3 frag_pos;
 
-uniform vpBlock {
-    uniform mat4 projection;
-    uniform mat4 view;
-} viewport;
+{GLSL_VIEWPORT_AND_MODEL_UNIFORMS}
 
-uniform mat4 model;
-
-void main() {
+void main() {{
     vec4 world_pos = model * vec4(vertices, 1.0);
+
     gl_Position = viewport.projection * viewport.view * world_pos;
-
     frag_color = colors;
-
-    // Normal transformation (ignore scaling for now)
     frag_normal = mat3(transpose(inverse(model))) * normals;
     frag_pos = world_pos.xyz;
-    }
+}}
 """
 
-fragment_source_l = """#version 330 core
-
+LIGHTED_FRAGMENT_SHADER = GLSL_VERSION + """
 in vec4 frag_color;
 in vec3 frag_normal;
 in vec3 frag_pos;
@@ -138,25 +125,61 @@ in vec3 frag_pos;
 out vec4 FragColor;
 
 uniform vec3 light_pos;
-uniform float ambient_strength;  // e.g., 0.2
+uniform float ambient_strength;
 
 void main() {
-    // Normalize vectors
-    vec3 norm = normalize(frag_normal);
-    vec3 light_dir = normalize(light_pos - frag_pos);  // Direction to the light
+    vec3 normal = normalize(frag_normal);
+    vec3 light_dir = normalize(light_pos - frag_pos);
 
-    // Diffuse shading (Lambertian)
-    float diff = max(dot(norm, light_dir), 0.0);
+    float diffuse_strength = max(dot(normal, light_dir), 0.0);
 
-    // Ambient and diffuse contributions
     vec3 ambient = ambient_strength * frag_color.rgb;
-    vec3 diffuse = diff * frag_color.rgb;
+    vec3 diffuse = diffuse_strength * frag_color.rgb;
 
-    vec3 final_color = ambient + diffuse;
-
-    FragColor = vec4(final_color, frag_color.a);
+    FragColor = vec4(ambient + diffuse, frag_color.a);
 }
 """
+
+
+SHADER_SOURCES = {
+    "color": (COLOR_VERTEX_SHADER, COLOR_FRAGMENT_SHADER),
+    "texture": (TEXTURE_VERTEX_SHADER, TEXTURE_FRAGMENT_SHADER),
+    "lighted": (LIGHTED_VERTEX_SHADER, LIGHTED_FRAGMENT_SHADER),
+}
+
+_SHADER_PROGRAMS = {}
+
+
+def _context_shader_key(window, shader_name):
+    return id(window.context), shader_name
+
+
+def _bind_viewport_uniform_block(shader_program):
+    block_index = glGetUniformBlockIndex(shader_program.id, b"vpBlock")
+    glUniformBlockBinding(shader_program.id, block_index, 0)
+
+
+def get_shader_program(window, shader_name):
+    """Return a shared shader program for this GL context and shader type."""
+    key = _context_shader_key(window, shader_name)
+    if key in _SHADER_PROGRAMS:
+        return _SHADER_PROGRAMS[key]
+
+    window.switch_to()
+    vertex_source, fragment_source = SHADER_SOURCES[shader_name]
+    shader_program = ShaderProgram(
+        Shader(vertex_source, "vertex"),
+        Shader(fragment_source, "fragment"),
+    )
+    _bind_viewport_uniform_block(shader_program)
+
+    if shader_name.startswith("texture"):
+        shader_program.use()
+        shader_program["texture1"] = 0
+        shader_program.stop()
+
+    _SHADER_PROGRAMS[key] = shader_program
+    return shader_program
 
 
 
@@ -498,18 +521,7 @@ class Movable_Color(Movable):
 
         self.colors = colors
 
-        vs = vertex_source_c
-        fs = fragment_source_c
-
-        self.vert_shader = Shader(vs, 'vertex')
-        self.frag_shader = Shader(fs, 'fragment')
-        self.shader_program = ShaderProgram(self.vert_shader, self.frag_shader)
-
-        # this is to allow updating all vpblock (view and projection
-        # for each viewport) with just one call in windows.py
-        block_name = 'vpBlock'
-        block_index = glGetUniformBlockIndex(self.shader_program.id, block_name.encode('utf-8'))
-        glUniformBlockBinding(self.shader_program.id, block_index, 0)
+        self.shader_program = get_shader_program(window, "color")
 
         if add: self.add()
 
@@ -564,12 +576,12 @@ class Movable_Color(Movable):
         elif hasattr(self.colors, '__len__') and \
                 len(self.colors) == 3 and \
                 isinstance(self.colors[0], numbers.Real):
-            self.colors = np.array([[*self.colors, 1.0]] * self.num)
+            self.colors = np.array([[*self.colors, 1.0]] * self.num).T
         # if we have a 4 tuple of numbers, 1 color for all verts
         elif hasattr(self.colors, '__len__') and \
                 len(self.colors) == 4 and \
                 isinstance(self.colors[0], numbers.Real):
-            self.colors = np.array([[*self.colors]] * self.num)
+            self.colors = np.array([[*self.colors]] * self.num).T
         # if we have list of 3 tuples
         elif hasattr(self.colors, '__len__') and \
                 hasattr(self.colors[0], '__len__') and \
@@ -583,6 +595,9 @@ class Movable_Color(Movable):
         # if None or something else, use white
         else:
             self.colors = np.array([[1.0] * self.num] * 4)
+
+        if self.visible:
+            self.vl.colors[:] = self.colors.T.flatten()
 
     def __eq__(self, other):
         return id(self) == id(other)
@@ -613,17 +628,7 @@ class Movable_Texture(Movable):
         if self.tex_coords is None:
             self.tex_coords = np.array([[0., 1., 1., 0.], [0., 0., 1., 1.]])
 
-        vs = vertex_source_t
-        fs = fragment_source_t
-        self.vert_shader = Shader(vs, 'vertex')
-        self.frag_shader = Shader(fs, 'fragment')
-        self.shader_program = ShaderProgram(self.vert_shader, self.frag_shader)
-
-        # this is to allow updating all vpblock (view and projection
-        # for each viewport) with just one call in windows.py
-        block_name = 'vpBlock'
-        block_index = glGetUniformBlockIndex(self.shader_program.id, block_name.encode('utf-8'))
-        glUniformBlockBinding(self.shader_program.id, block_index, 0)
+        self.shader_program = get_shader_program(window, "texture")
 
         if add: self.add()
 
@@ -682,23 +687,7 @@ class Movable_Animation(Movable):
         if self.tex_coords is None:
             self.tex_coords = np.array([[0., 1., 1., 0.], [0., 0., 1., 1.]], dtype='f4')
 
-        vs = vertex_source_t
-        fs = fragment_source_t
-        self.vert_shader = Shader(vs, 'vertex')
-        self.frag_shader = Shader(fs, 'fragment')
-        self.shader_program = ShaderProgram(self.vert_shader, self.frag_shader)
-
-        vs = vertex_source_c
-        fs = fragment_source_c
-        self.vert_shader_init = Shader(vs, 'vertex')
-        self.frag_shader_init = Shader(fs, 'fragment')
-        self.dummy_shader = ShaderProgram(self.vert_shader_init, self.frag_shader_init)
-
-        # this is to allow updating all vpblock (view and projection
-        # for each viewport) with just one call in windows.py
-        block_name = 'vpBlock'
-        block_index = glGetUniformBlockIndex(self.shader_program.id, block_name.encode('utf-8'))
-        glUniformBlockBinding(self.shader_program.id, block_index, 0)
+        self.shader_program = get_shader_program(window, "texture")
 
         if add: self.add()
 
@@ -747,7 +736,6 @@ class Movable_Animation(Movable):
         trans_mat = Mat4.from_translation(Vec3(*self.pos))
 
         self.shader_program.use()
-        self.shader_program['texture1'] = 0
         self.shader_program["model"] = trans_mat @ rot_mat_z @ rot_mat_y @ rot_mat_x
 
     def unset_state(self):
@@ -778,18 +766,7 @@ class Movable_Lighted(Movable):
         self.normals = normals
         self.colors = colors
 
-        vs = vertex_source_l
-        fs = fragment_source_l
-
-        self.vert_shader = Shader(vs, 'vertex')
-        self.frag_shader = Shader(fs, 'fragment')
-        self.shader_program = ShaderProgram(self.vert_shader, self.frag_shader)
-
-        # this is to allow updating all vpblock (view and projection
-        # for each viewport) with just one call in windows.py
-        block_name = 'vpBlock'
-        block_index = glGetUniformBlockIndex(self.shader_program.id, block_name.encode('utf-8'))
-        glUniformBlockBinding(self.shader_program.id, block_index, 0)
+        self.shader_program = get_shader_program(window, "lighted")
 
         if add: self.add()
 
@@ -890,14 +867,22 @@ class Points(Movable_Color):
 
     def __init__(self, window, num=1000, colors=None, pt_size=2,
                  verts=None, extent=None, add=False):
-        """pt_size is the size of a point in pixels. It is 2 if nothing
+        """
+        :param window: display window which the points live in
+        :param num: How many points
+        :param colors: This can take a number, a sequence, or a sequence of
+        sequences, to color each point
+        :param pt_size: the size of a point in pixels. It is 2 if nothing
         is said, which is what every point was drawn at before the
-        size was passed on to the shader."""
-        # super(Points, self).__init__(window)
+        size was passed on to the shader.
+        :param verts: If we want to specify each separately
+        :param extent:
+        :param add: add right away, or turn on later.
+        """
+
         self.pt_size = pt_size
         self.num = num
-        # self.color = color
-        # self.colors = np.array(np.repeat(color, self.num * 4), dtype=np.uint8)
+
         self.tex_coords = None
         self.extent = extent
 
@@ -963,8 +948,8 @@ class Points(Movable_Color):
 
     def set_state(self):
         super().set_state()
-        # the size of the points, which the vertex shader takes (see vertex_source_c)
-        self.shader_program['pt_size'] = float(self.pt_size)
+        # the size of the points, which the vertex shader takes (see COLOR_VERTEX_SHADER)
+        self.shader_program["point_size"] = float(self.pt_size)
 
 
 
@@ -1999,6 +1984,7 @@ class Dot_Cohere_Sph(Movable_Color):
         # self.move()
         # self.time = 0
         super().set_state()
+        self.shader_program["point_size"] = float(self.pt_size)
         glPointSize(self.pt_size)
 
     def unset_state(self):
@@ -2012,7 +1998,7 @@ class Timing_Dots(Movable_Color):
     usually for timing other events in the scene."""
 
     def __init__(self, window, num_dots=4, pos=(0,0,0), ori=(0,0,1),
-            side_len=1, color=(0,0,0,1), dot_side=.1, rows_cols=None, add=False):
+            side_len=1, color=0.0, dot_side=.1, rows_cols=None, add=False):
         """Construct the shapes and colors for the dot pallette:"""
         self.num_dots = num_dots
         # define the empty lists
@@ -2080,8 +2066,9 @@ class Timing_Dots(Movable_Color):
             return
         start = dot_num*16 # 4 corners and 4 color values
         end = start + 16
-        val = [color, color, color, 1.0]*4
-        self.vl.colors[start:end] = val
+
+        val = holocore.tools.resolve_color(color)
+        self.vl.colors[start:end] = val*4
 
 
 class Deadleaf():
@@ -2120,19 +2107,23 @@ class Deadleaf():
 
 
 
-fragment_source_ta = """#version 330 core
-in vec2 TexCoords;
+TEXTURE_ALPHA_FRAGMENT_SHADER = GLSL_VERSION + """
+in vec2 frag_tex_coords;
+
 out vec4 FragColor;
+
 uniform sampler2D texture1;
 
-void main()
-{
-    FragColor = texture(texture1, TexCoords);
+void main() {
+    FragColor = texture(texture1, frag_tex_coords);
     // fully transparent texels leave the depth buffer alone, so
     // whatever is behind them still gets drawn
     if (FragColor.a < 0.004) discard;
 }
 """
+
+# one program for every Quad_image of a window, like the other kinds
+SHADER_SOURCES["texture_alpha"] = (TEXTURE_VERTEX_SHADER, TEXTURE_ALPHA_FRAGMENT_SHADER)
 
 
 class Quad_image(Movable):
@@ -2192,15 +2183,7 @@ class Quad_image(Movable):
         self.image = None
         self.texture = None
 
-        self.vert_shader = Shader(vertex_source_t, 'vertex')
-        self.frag_shader = Shader(fragment_source_ta, 'fragment')
-        self.shader_program = ShaderProgram(self.vert_shader, self.frag_shader)
-
-        # this is to allow updating all vpblock (view and projection
-        # for each viewport) with just one call in windows.py
-        block_name = 'vpBlock'
-        block_index = glGetUniformBlockIndex(self.shader_program.id, block_name.encode('utf-8'))
-        glUniformBlockBinding(self.shader_program.id, block_index, 0)
+        self.shader_program = get_shader_program(window, "texture_alpha")
 
         if image is not None:
             if isinstance(image, str):

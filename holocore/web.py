@@ -891,9 +891,8 @@ class Show():
             elif dev['mode'] == 'on' and is_test:
                 lit = {'level': 1.}
             elif dev['mode'] == 'number' and is_test:
-                from holocore import tools
                 count = min(number + 1, max((frames - 3) // 10 - 1, 0))
-                flashes = np.array([list(col) for col in tools.test_num_flash(count, frames)], dtype=float)
+                flashes = build.number_flashes(count, frames).astype(float)
                 lit = {'levels': numbers(flashes[:, 1] / 255.)}
             else:
                 lit = {'level': 0.}
