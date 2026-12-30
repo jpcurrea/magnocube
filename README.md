@@ -1699,6 +1699,31 @@ A spot can have places and a jitter, as in
 holds the arguments of `build.hex_lattice`, or a list of
 `[azimuth, elevation]` pairs.
 
+The name in `places` can also be that of a choice, so that each of several
+spots is shown at every place. `web_experiments/spot_lattice_phone.json`
+does this for the folded phone, where the fly is held still:
+```json
+ "devices": {"preset": "phone"},
+ "duration": "jitter",
+ "background": [0.5, 0.5, 0.5, 1.0],
+ "stimuli": [{"name": "spot_c20", "kind": "spot", "size": 8, "value": 102},
+             {"name": "spot_c40", "kind": "spot", "size": 8, "value": 76.5}, ...],
+ "choose": {"spot": ["spot_c20", "spot_c40", "spot_c60", "spot_c80", "spot_c100"]},
+ "fixed": {"spot.gain": 0, "spot.jitter": {"sets": "velocity", "speed": 40, "hold": 2, "power": 6}},
+ "places": {"spot": {"spacing": 16, "azimuth": [-90, 90], "elevation": [-60, 60], "margin": 8}}
+```
+A dark spot on a mid gray background, at 5 contrasts: the spot is 20, 40,
+60, 80 and 100 percent darker than the background, in the values that are
+sent to the screen (these are luminances only once the screen is measured).
+It is shown at 70 places for 126 frames each, which is 1.05 s when the
+screen draws 120 frames a second and twice that at 60: 350 tests, about 12
+minutes with the rests of 1 s. The lattice stays inside the two halves of
+`phone_viewport_alt.config`, with room for the jitter (3.7 degrees). To
+run it on the phone over USB:
+```
+batch\phone_usb.bat web_experiments\spot_lattice_phone.json --camera dummy
+```
+
 The command above writes the script, which reads like the one at the top of
 this section and can be changed by hand afterwards. There is one test for every
 combination of the values in `vary`, and what is in `fixed` is the same in

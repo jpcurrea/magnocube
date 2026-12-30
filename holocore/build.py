@@ -3365,7 +3365,9 @@ def script(spec):
 
     places makes a test for every place of a lattice (the arguments
     of build.hex_lattice, or a list of [azimuth, elevation] pairs),
-    times the combinations of vary.
+    times the combinations of vary. The name in places can be that
+    of a choice (see below): each stimulus of the choice is then
+    shown at every place.
 
     choose makes a test for each of several stimuli in turn. The name
     of the choice then stands for the stimulus in the keys:
@@ -3591,10 +3593,12 @@ def script(spec):
                 raise ValueError(f"choose {alias}: there is nothing to choose from")
         where = places_of(group)
         for stim_name in places:
-            if stim_name not in stim_names:
-                raise ValueError(f"places: there is no stimulus called {stim_name}")
-            if not getattr(kinds['stimulus'][kind_of[stim_name]], 'placed', False):
-                raise ValueError(f"places: {stim_name} is a {kind_of[stim_name]}, and only a spot has a place")
+            # the places of a choice are those of every stimulus that it chooses from
+            for one in (choose[stim_name] if stim_name in choose else [stim_name]):
+                if one not in stim_names:
+                    raise ValueError(f"places: there is no stimulus called {one}")
+                if not getattr(kinds['stimulus'][kind_of[one]], 'placed', False):
+                    raise ValueError(f"places: {one} is a {kind_of[one]}, and only a spot has a place")
             for key in (f"{stim_name}.azimuth", f"{stim_name}.elevation"):
                 if key in vary or key in fixed:
                     raise ValueError(f"{key} is given, and {stim_name} has places too: take one of them out")

@@ -320,6 +320,15 @@ in the README). The builder window has forms for all three.
   is worth a look with a real fly.
 - The page for the phone draws the spot since 2026-12-29 (in a browser on
   this computer; not tried on the phone).
+- [ ] **A version for the phone** (2026-12-30):
+  `web_experiments/spot_lattice_phone.json`. Dark spots on mid gray at 5
+  contrasts (-0.2 to -1), 70 places on the two halves of the folded phone,
+  126 frames a test (1.05 s at 120 frames a second), 350 tests, about 12
+  minutes. `PLACEHOLDER(user)` in its "about": the contrasts are in the
+  values sent to the screen and not in measured luminance; the rest of 1 s,
+  the speed and hold of the jitter and the ranges of the lattice are first
+  choices. Checked on the page in a browser on this computer and in the
+  window; not tried on the phone.
 
 ### 11. The past experiments, as descriptions
 
@@ -441,11 +450,15 @@ your account cannot write to Jamie's.
   already is.
 - [ ] **magno_tracker can now import this code.** `pyproject.toml` makes
   `holocore` installable without the rig (README, "Using the code from an
-  analysis"). Still to do in magno_tracker itself: list `holocore` as a
-  dependency, and in `TrackingVideo.ring_gui` replace the two lines that
-  add `..\holocube` to the path with `from holocore.camera import Camera`.
-  The name `holocore` and version 0.1.0 are first choices
+  analysis"). The name `holocore` and version 0.1.0 are first choices
   (`PLACEHOLDER(user)` in `pyproject.toml`).
+- [ ] **magno_tracker is changed to match, and not committed** (2026-12-30,
+  in your copy at `Desktop\postdoc\magno_tracker`, next to your own
+  changes there): `TrackingVideo.ring_gui` imports
+  `holocore.camera.Camera`, and `pyproject.toml` has the extras `holocore`
+  and `rig`. They are extras and not required, because holocore needs
+  Python 3.10 and magno_tracker allows 3.9: move the line into
+  `dependencies` to require it. Look the changes over and commit them.
 - Not taken up: Jamie's draw-driven scheduler (`draw_driven=True`) is
   there and only `run.py` uses it. `run_magno.py` already sets and draws
   each frame in one step, which comes to the same.
