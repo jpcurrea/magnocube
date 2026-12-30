@@ -2104,7 +2104,8 @@ as its first screen. To go back to one flat screen, open the page with
 
 A phone screen does not look equally bright from every side. Two things
 follow for a fly in front of a folded phone, and the page can make up for
-both. They are off until you give them numbers.
+both. A screen without numbers for them is left as it is. The folded
+phone has the numbers that were found on it on 2026-12-30.
 
 **The slant.** A flat screen is seen head on only at the point nearest to
 the fly, and at a slant everywhere else, where it is dimmer. In the folded
@@ -2134,18 +2135,21 @@ The 5 numbers go under the screen in `web.config`:
 ```
 [screen fold]
 viewports = phone_viewport_alt.config
-skew_power = 1
+skew_power = 1.5
 skew_angle = 45
-crease_depth = 0.29
-crease_width = 0.01
+crease_depth = 0.3
+crease_width = 0.013
 crease_at = 0.5
 ```
 
-A `web.config` from before has no such lines, and then nothing is
-corrected. The numbers above are an example: nobody has measured this
-phone. To find yours, start the program with no experiment running, so
-the page is plain gray (tap the page to hide its words), and type at the
-prompt of the program:
+These are the numbers that looked right on the folding phone (SM-F926U1)
+on 2026-12-30, and `web.config` has them. The depth of the crease is close
+to what the slant alone gives for that power (0.41), which fits the two
+being one effect. A `web.config` of your own from before has no such
+lines, and then nothing is corrected. To find the numbers of another
+screen, or to check these, start the program with no experiment running,
+so the page is plain gray (tap the page to hide its words), and type at
+the prompt of the program:
 
 | typed | does |
 |---|---|
@@ -2186,8 +2190,12 @@ What to know before trusting it:
   makes up for that. The colour of a slanted screen also shifts a little,
   which is left alone.
 - The patch for the photodiode is drawn as it is, with no correction.
+- With these numbers the corners of the folded layout are raised to 2.9
+  times their light. Mid gray has that room; anything above the value 159
+  runs into white there.
 - Checked in a browser on this computer against the numbers that the
-  formulas give, pixel by pixel. Not tried on the phone.
+  formulas give, pixel by pixel. On the phone it was judged by looking,
+  on 2026-12-30; nothing was measured.
 
 #### What a description can hold
 

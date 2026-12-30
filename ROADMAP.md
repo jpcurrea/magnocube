@@ -171,10 +171,14 @@ text of the settings file that it writes (`web.config`), and one in
   brightness of the screen" in the README; `skew_power`, `skew_angle`,
   `crease_depth`, `crease_width`, `crease_at` under a screen in
   `web.config`, or typed as `s ...` and `c ...` while the program runs).
-  All off until set. `PLACEHOLDER(user)` in the settings that
-  `holocore/web.py` writes: the 5 numbers, found with a camera at a fixed
-  exposure or a light meter where the fly is. Checked in a browser on this
-  computer only. Open:
+  A screen without the lines is left as it is. The folded phone has the
+  numbers that looked right on it on 2026-12-30 (`s 1.5`, then
+  `c 0.3 0.013 0.5`), in `web.config` and in the settings that
+  `holocore/web.py` writes. `PLACEHOLDER(user)` there: a check of them with
+  a camera at a fixed exposure or a light meter where the fly is. Open:
+  - with these numbers the corners are raised to 2.9 times their light, so
+    values above 159 run into white there: for experiments with white bars
+    or gratings, `skew_angle = 70` or stimuli kept out of the corners;
   - the real curve of the screen against the slant, measured, in place of
     the cosine to a power (a table of angles and brightness would be a
     small change);
