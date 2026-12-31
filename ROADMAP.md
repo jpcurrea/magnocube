@@ -165,6 +165,15 @@ text of the settings file that it writes (`web.config`), and one in
 - [ ] What `batch/phone.bat` starts when nothing is given (now every
   description in `web_experiments` and two of `past_experiments`, with no
   camera).
+- [ ] **A preview and full screen from the computer** (built on
+  2026-12-30; "A preview, and full screen from the computer" in the
+  README). `p` at the prompt of `run_web.py` opens a page on this computer
+  that draws what the phone is told to show; `full` opens the page on the
+  phone over USB and taps it into full screen. To check on the phone:
+  `full` itself (only a stand-in for `adb` was used here). Not built: the
+  preview inside the window of `run_gui.py`, and a preview that shows the
+  frames the phone really drew (the page reports them every 12 frames, so
+  it would lag by about 0.1 s).
 - [ ] **The brightness of the phone screen** (built on 2026-12-30, after
   the fold looked lighter and the slanted parts dimmer): the page can dim
   a band along the crease and even out the falloff with the slant ("The

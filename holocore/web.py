@@ -89,13 +89,17 @@ import hashlib
 import json
 import os
 import queue
+import re
+import shutil
 import socket
 import socketserver
 import struct
+import subprocess
 import sys
 import threading
 import time
 import types
+import webbrowser
 
 import numpy as np
 
@@ -567,6 +571,29 @@ def screen_shade(screen):
     return {'crease': {'at': vals['crease_at'], 'width': vals['crease_width'], 'depth': vals['crease_depth']},
             'skew': {'power': vals['skew_power'], 'cosine': float(np.cos(np.radians(vals['skew_angle'])))},
             'views': views}
+
+
+def screen_shape(screen):
+    """The width and the height of a screen, in any unit: a preview
+    keeps that shape in a window of another one."""
+    if 'layout' in screen:
+        return [float(screen['layout']['width']), float(screen['layout']['height'])]
+    return [float(screen['width_mm']), float(screen['height_mm'])]
+
+
+def find_adb():
+    """The Android tool adb, which talks to a phone on a USB cable: on
+    the path, or where winget puts it. None if it is not there."""
+    found = shutil.which('adb')
+    if found:
+        return found
+    base = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'WinGet', 'Packages')
+    if os.path.isdir(base):
+        for name in sorted(os.listdir(base)):
+            fn = os.path.join(base, name, 'platform-tools', 'adb.exe')
+            if name.startswith('Google.PlatformTools') and os.path.isfile(fn):
+                return fn
+    return None
 
 
 def shade_words(vals):
@@ -1156,8 +1183,10 @@ class Client():
     matters.
     """
 
-    def __init__(self, sock, address, number, screen):
+    def __init__(self, sock, address, number, screen, viewer=False):
         self.sock, self.address, self.number, self.screen = sock, address, number, screen
+        # a preview: it is sent what the pages are sent, and nothing waits for it or is stored of it
+        self.viewer = viewer
         self.queue = queue.Queue()
         self.alive = True
         self.dropped = 0
@@ -1241,7 +1270,7 @@ class Handler(socketserver.BaseRequestHandler):
                 sock.sendall(b'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n'
                              b'Connection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + b'\r\n\r\n')
                 sock.settimeout(None)
-                self.talk(hub, args.get('screen', ''))
+                self.talk(hub, args.get('screen', ''), 'preview' in args)
                 return
             # a file of the page: only names of files in the folder of the page
             name = 'index.html' if path in ('/', '') else os.path.basename(path)
@@ -1261,8 +1290,8 @@ class Handler(socketserver.BaseRequestHandler):
                              f"Content-Length: {len(body)}\r\nCache-Control: no-store\r\n"
                              f"Connection: close\r\n\r\n".encode('ascii') + body)
 
-    def talk(self, hub, screen):
-        client = hub.add_client(self.request, self.client_address, screen)
+    def talk(self, hub, screen, viewer=False):
+        client = hub.add_client(self.request, self.client_address, screen, viewer)
         try:
             while client.alive:
                 opcode, data = ws_read(self.request)
@@ -1318,6 +1347,7 @@ class Hub():
         self.tracked = True                  # whether the experiment that runs uses the camera
         self.first_heading = 0.              # the heading as the experiment started (radians)
         self.clients, self.gone = [], []
+        self.viewers = []                    # the previews: pages that only watch
         self.notes = {}                      # when each device was last told of, by what it asked for
         self.count = 0
         self.lock = threading.RLock()        # the pages and what runs
@@ -1390,15 +1420,16 @@ class Hub():
             self.notes[(address, kind)] = now
         print(f"web         - {address} {text}")
 
-    def add_client(self, sock, address, screen):
+    def add_client(self, sock, address, screen, viewer=False):
         screens = self.settings['screens']
         if screen not in screens:
             screen = next(iter(screens))
         with self.lock:
             self.count += 1
-            client = Client(sock, address, self.count, screen)
-            self.clients.append(client)
+            client = Client(sock, address, self.count, screen, viewer)
+            (self.viewers if viewer else self.clients).append(client)
             client.send({'type': 'hello', 'id': client.number, 'screen': screen, 'time': provenance.clock(),
+                         'preview': viewer, 'shape': screen_shape(screens[screen]),
                          'display': self.settings['display'],
                          'patch': screen_patch(screens[screen], self.settings['patch']),
                          'shade': screen_shade(screens[screen]),
@@ -1408,7 +1439,8 @@ class Hub():
                 client.send(self.scene_for(client))
                 if self.test_msg is not None:
                     client.send(self.test_msg)
-        text = f"web         - page {client.number} connected from {address[0]}, screen {screen}"
+        text = (f"web         - {'preview' if viewer else 'page'} {client.number} connected from {address[0]}, "
+                f"screen {screen}")
         if 'layout' in screens[screen]:
             text += f" ({', '.join(view['name'] for view in screens[screen]['layout']['views'])})"
         print(text)
@@ -1436,19 +1468,24 @@ class Hub():
     def remove_client(self, client):
         client.close()
         with self.lock:
+            if client in self.viewers:
+                self.viewers.remove(client)
             if client in self.clients:
                 self.clients.remove(client)
                 self.gone.append(client)
                 del self.gone[:-50]
-        print(f"web         - page {client.number} left")
+        print(f"web         - {'preview' if client.viewer else 'page'} {client.number} left")
 
     def broadcast(self, obj):
         with self.lock:
-            for client in self.clients:
+            for client in self.clients + self.viewers:
                 client.send(obj)
 
     def got_text(self, client, msg):
         kind = msg.get('type')
+        # a preview is only told the time: nothing that it says counts
+        if client.viewer and kind != 'ping':
+            return
         if kind == 'ping':
             # answered right here, in the thread that read it
             client.send({'type': 'pong', 't0': msg.get('t0'), 'time': provenance.clock()})
@@ -1466,6 +1503,8 @@ class Hub():
             print(f"web         - page {client.number} has a problem: {str(msg.get('text'))[:300]}")
 
     def got_binary(self, client, data):
+        if client.viewer:
+            return
         vals = np.frombuffer(data, dtype='<f8')
         if len(vals) >= 3 and vals[0] == FRAMES:
             run, cols = int(vals[1]), int(vals[2])
@@ -1510,7 +1549,7 @@ class Hub():
             frame = ws_frame(struct.pack('<6d', SAMPLE, self.seq, arrived, smooth, raw, velocity), 2)
             with self.lock:
                 self.latest = sample
-                for client in self.clients:
+                for client in self.clients + self.viewers:
                     client.send_raw(frame, droppable=True)
                 sent = provenance.clock()
                 self.reader.heading = used
@@ -1595,6 +1634,114 @@ class Hub():
                         'flash': self.settings['patch']['frames']})
         self.events.append({'time': now, 'sample': self.seq, 'row': current['row'], 'rule': rule.name,
                             'on': bool(on), 'items': items})
+
+    def preview_address(self):
+        """The address of the preview, for a browser on this computer."""
+        port, key = self.settings['server']['port'], self.settings['server']['key']
+        return f"http://127.0.0.1:{port}/?preview" + (f"&key={key}" if key else '')
+
+    def phone_pages(self):
+        """The pages that a browser on an Android phone has open."""
+        with self.lock:
+            return [client for client in self.clients if 'Android' in str(client.info.get('agent', ''))]
+
+    def full_screen(self, adb, wait=10.):
+        """Put the page of the phone on the USB cable in full screen,
+        from here. A browser only lets a page fill the screen when
+        someone touches the page, so this touches it: adb, the Android
+        tool for a phone on a cable, brings the page to the front if it
+        is not there, and taps the middle of the screen once. The page
+        takes a tap as the wish for full screen (see stim.js).
+
+        The tap is only sent when the phone says that the page is in
+        front and not in full screen, so it cannot land on something
+        else. What was done and what came of it is printed.
+
+        Parameters
+        ----------
+        adb : str or None
+            The program adb (see find_adb).
+        wait : float
+            Seconds to wait for the page to come up, and to change.
+
+        Returns
+        -------
+        full : bool
+            Whether a page of the phone is in full screen now.
+        """
+        def call(*args):
+            try:
+                got = subprocess.run([adb] + list(args), capture_output=True, text=True, timeout=15)
+            except (OSError, subprocess.TimeoutExpired) as err:
+                return 1, str(err)
+            return got.returncode, (got.stdout + got.stderr).strip()
+
+        def until(test, seconds):
+            end = time.time() + seconds
+            while time.time() < end:
+                if test():
+                    return True
+                time.sleep(.1)
+            return bool(test())
+
+        def in_front():
+            return [page for page in self.phone_pages() if page.info.get('visible')]
+
+        def filled():
+            return [page for page in in_front() if page.info.get('full_screen')]
+
+        if not adb:
+            print("web         - full screen from here needs adb, the Android tool for a phone on a USB cable: "
+                  "winget install Google.PlatformTools (or give it with --adb)")
+            return False
+        code, out = call('devices')
+        phones = [line.split()[0] for line in out.splitlines()[1:] if line.split()[1:2] == ['device']]
+        if code or len(phones) != 1:
+            print(f"web         - full screen from here needs one phone on the USB cable that has allowed this "
+                  f"computer, and adb sees {len(phones)}"
+                  + (f": {out.splitlines()[-1]}" if code and out else f": {', '.join(phones)}" if phones else ''))
+            return False
+        if filled():
+            print(f"web         - page {filled()[0].number} is in full screen already")
+            return True
+        if not in_front():
+            # the page is not open on the phone, or behind something: open it. The
+            # name at the end makes the browser use one tab for this, time after time
+            port, key = self.settings['server']['port'], self.settings['server']['key']
+            code, out = call('reverse', '--list')
+            address = self.addresses()[-1]
+            if f"tcp:{port}" in out:
+                address = f"http://localhost:{port}/" + (f"?key={key}" if key else '')
+            code, out = call('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', address,
+                             '--es', 'com.android.browser.application_id', 'holocube')
+            if code:
+                print(f"web         - the phone did not open {address}: {out}")
+                return False
+            print(f"web         - asked the phone to open {address}")
+            if not until(in_front, wait):
+                print("web         - the page did not come to the front on the phone: is its screen on and unlocked? "
+                      "Nothing was tapped")
+                return False
+        if not filled():
+            code, out = call('shell', 'wm', 'size')
+            sizes = re.findall(r'(\d+)x(\d+)', out)
+            if code or not sizes:
+                print(f"web         - the phone did not say how large its screen is: {out}")
+                return False
+            across, down = int(sizes[-1][0]) // 2, int(sizes[-1][1]) // 2
+            code, out = call('shell', 'input', 'tap', str(across), str(down))
+            if code:
+                print(f"web         - the phone took no tap: {out}")
+                return False
+        if until(filled, min(wait, 4.)):
+            page = filled()[0]
+            print(f"web         - page {page.number} is in full screen, {page.info.get('width')} by "
+                  f"{page.info.get('height')} pixels")
+            self.check_size(page)
+            return True
+        print("web         - tapped the middle of the phone screen, and the page did not go to full screen. "
+              "Tap the page on the phone")
+        return False
 
     def set_shade(self, changes):
         """Change the brightness corrections of the screens that pages
@@ -1775,7 +1922,7 @@ class Hub():
                 self.scene_msg = {'type': 'scene', 'run': self.run_id, 'name': show.name,
                                   'background': show.background, 'far': show.far, 'tracked': tracked,
                                   'stimuli': show.scene(), 'columns': show.columns()}
-                for client in self.clients:
+                for client in self.clients + self.viewers:
                     client.frames.pop(self.run_id, None)
                     client.send(self.scene_for(client))
             self.valve(show, 0)
@@ -2120,6 +2267,9 @@ def main(argv=None):
     parser.add_argument('--no-record', action='store_true', help="do not seed, store or seal anything")
     parser.add_argument('--port', type=int, default=None, help="the port, in place of the one in the settings")
     parser.add_argument('--local', action='store_true', help="only this computer can open the page")
+    parser.add_argument('--adb', default=None,
+                        help="the Android tool adb, for the command full (default: looked for on the path and "
+                             "where winget puts it)")
     parser.add_argument('--auto', type=int, default=None, metavar='PAGES',
                         help="run the first experiment as soon as this many pages are connected, then quit")
     parser.add_argument('--wait', type=float, default=60., help="how long --auto waits for the pages (seconds)")
@@ -2197,6 +2347,8 @@ def main(argv=None):
     print(f"camera      - {camera.get_source_name()}, {hub.rate:g} frames a second")
     for address in hub.addresses():
         print(f"page        - {address}")
+    print(f"preview     - {hub.preview_address()}   (a browser on this computer: what the screen is told to show)")
+    adb = args.adb if args.adb and (os.path.isfile(args.adb) or shutil.which(args.adb)) else find_adb()
     for num, (name, screen) in enumerate(settings['screens'].items()):
         if 'layout' in screen:
             layout = screen['layout']
@@ -2228,6 +2380,8 @@ def main(argv=None):
             print("type the number of an experiment to run it, a to abort, f to flash the patch, q to quit")
             print("to make the brightness of the screen even: s POWER [ANGLE] for its slant, "
                   "c DEPTH [WIDTH [AT]] for the crease (s or c alone says what is set)")
+            print("p opens the preview in the browser of this computer, full puts the page of a phone on the "
+                  "USB cable in full screen")
             runner = None
             for line in sys.stdin:
                 word = line.strip().lower()
@@ -2241,6 +2395,14 @@ def main(argv=None):
                         hub.set_shade({key: float(val) for key, val in zip(keys, parts[1:])})
                     except ValueError as err:
                         print(f"web         - {err}")
+                    continue
+                if word in ('p', 'preview'):
+                    print(f"web         - opening {hub.preview_address()}")
+                    webbrowser.open(hub.preview_address())
+                    continue
+                if word in ('full', 'fullscreen'):
+                    # in a thread of its own: it waits for the phone, and an experiment can go on
+                    threading.Thread(target=hub.full_screen, args=(adb,), daemon=True).start()
                     continue
                 if word in ('q', 'quit', 'exit'):
                     break
@@ -2256,7 +2418,8 @@ def main(argv=None):
                         runner.start()
                 elif word:
                     print("the number of an experiment, a to abort, f to flash the patch, q to quit, "
-                          "s or c with numbers for the brightness of the screen")
+                          "s or c with numbers for the brightness of the screen, p for the preview, "
+                          "full for full screen on the phone")
             hub.abort()
             if runner is not None:
                 runner.join(30)

@@ -31,6 +31,9 @@
   const canvas = document.getElementById('view');
   const statusBox = document.getElementById('status');
   const fullButton = document.getElementById('full');
+  // a device that is worked with a finger first (a phone, and not a laptop
+  // that also has a touch screen): its words say what a tap does
+  const touches = !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   // ?desync at the end of the address asks for the short way to the screen,
   // where a browser has one. The page then draws straight onto what the
   // screen is showing, which can save a frame of delay, but a frame that is
@@ -40,7 +43,15 @@
   // the words and the button are never shown while an experiment runs: the
   // fly would see them. ?debug keeps the words on then, for looking into a
   // problem without a fly
-  const debug = query.has('debug');
+  // ?preview is a page that only watches, on the computer that runs the
+  // experiment: it draws what the screen of its name is told to show, in
+  // the shape of that screen, by the clock and not by its own frames (its
+  // screen may be slower than the one the fly sees). It reports nothing,
+  // nothing waits for it, and the brightness of the screen is not made
+  // even on it: that is for the eye of the fly at its place. Its words
+  // stay on while an experiment runs
+  const preview = query.has('preview');
+  const debug = query.has('debug') || preview;
   const gl = canvas.getContext('webgl', {
     antialias: false, alpha: false, depth: true, preserveDrawingBuffer: false,
     desynchronized: desync, powerPreference: 'high-performance'});
@@ -62,6 +73,9 @@
   // holocore/web.py), and whether this device could not do them
   state.shade = null;
   state.shadeFailed = false;
+  // the width and the height of the screen, in any unit: a preview keeps that shape
+  state.shape = null;
+  if (preview) document.body.style.background = '#222';
 
   function problem(text) {
     state.problems += 1;
@@ -170,7 +184,7 @@
 
   function shadeOn() {
     const shade = state.shade;
-    return !!shade && !state.shadeFailed && (shade.crease.depth !== 0 || shade.skew.power > 0);
+    return !preview && !!shade && !state.shadeFailed && (shade.crease.depth !== 0 || shade.skew.power > 0);
   }
 
   // The frame that follows is drawn into the picture, if a correction is
@@ -252,6 +266,15 @@
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
+    if (preview && state.shape) {
+      // as large as the window lets it be in the shape of the screen, in its middle
+      const fit = Math.min(window.innerWidth / state.shape[0], window.innerHeight / state.shape[1]);
+      const wide = Math.max(Math.floor(state.shape[0] * fit), 1), high = Math.max(Math.floor(state.shape[1] * fit), 1);
+      canvas.style.width = wide + 'px';
+      canvas.style.height = high + 'px';
+      canvas.style.left = Math.floor((window.innerWidth - wide) / 2) + 'px';
+      canvas.style.top = Math.floor((window.innerHeight - high) / 2) + 'px';
+    }
     const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   }
@@ -454,6 +477,8 @@
     // an experiment without the camera: the fly faces straight ahead
     if (!scene.tracked) heading = 0;
     const time = test ? Math.max(now - test.time, 0) : 0;
+    // a preview is where the screen should be by now, however many frames it drew itself
+    if (preview && test) test.count = Math.max(Math.round(time * test.freq), 0);
     // the background: that of the experiment, or what the test says
     let bg = scene.background, ground = NaN;
     if (test && test.ground) {
@@ -603,7 +628,7 @@
         row.push(what ? what.contrast : NaN);
       }
     }
-    if (test) {
+    if (test && !preview) {
       test.count += 1;
       // a test that lasts as long as a list of frames: tell the server when the
       // whole list is drawn, and one frame after it (see Hub.run)
@@ -630,7 +655,7 @@
   function report() {
     const rows = state.rows, scene = state.scene;
     state.rows = [];
-    if (!rows.length || !scene || !state.connected) return;
+    if (!rows.length || !scene || !state.connected || preview) return;
     const cols = rows[0].length, out = new Float64Array(3 + rows.length * cols);
     out[0] = state.codes.frames;
     out[1] = scene.run;
@@ -642,13 +667,13 @@
   function showStatus() {
     const running = !!state.scene && !debug;
     // the button comes back when nothing runs and the page is not in full screen
-    fullButton.classList.toggle('hidden', running || state.fullGone || !!document.fullscreenElement);
+    fullButton.classList.toggle('hidden', preview || running || state.fullGone || !!document.fullscreenElement);
     if (state.problems) return;
     if (!state.showStatus || running) { statusBox.classList.add('hidden'); return; }
     statusBox.classList.remove('hidden');
     const sample = state.sample, age = sample ? (performance.now() / 1000 + state.offset - sample.time) * 1000 : NaN;
     statusBox.textContent =
-      (state.connected ? 'connected, page ' + state.id + ', screen ' + state.screen +
+      (state.connected ? (preview ? 'preview ' : 'connected, page ') + state.id + ', screen ' + state.screen +
        (state.views.length > 1 ? ' (' + state.views.join(', ') + ')' : '') : 'not connected') +
        (desync ? ', desync' : '') + '\n' +
       'screen    ' + state.refresh.toFixed(1) + ' frames a second, ' + canvas.width + ' x ' + canvas.height + '\n' +
@@ -658,7 +683,9 @@
        shadeOn() ? 'brightness made even: slant power ' + state.shade.skew.power + ', crease ' +
                    state.shade.crease.depth + '\n' : '') +
       (state.scene ? state.scene.name + (state.test ? ', ' + state.test.label : '') : 'nothing is running') + '\n' +
-      'tap to hide this. It is hidden while an experiment runs';
+      (preview ? 'what the screen is told to show, by the clock. Click to hide this' :
+       (touches && !document.fullscreenElement && !state.fullGone ? 'tap for full screen' : 'tap to hide this') +
+       '. It is hidden while an experiment runs');
   }
 
   // ----------------------------------------------------------- the computer
@@ -691,6 +718,8 @@
       pixel_ratio: window.devicePixelRatio || 1, refresh: state.refresh, renderer: renderer,
       desync_asked: desync, desync: !!(gl.getContextAttributes() || {}).desynchronized,
       upright: canvas.height >= canvas.width,
+      // whether the page is the one in front on its device
+      visible: document.visibilityState === 'visible',
       // whether the brightness of the screen is made even on this page
       shade: state.shadeFailed ? 'failed' : (shadeOn() ? 'on' : 'off'),
       full_screen: !!document.fullscreenElement}));
@@ -706,6 +735,7 @@
       state.display = msg.display;
       state.patch = msg.patch;
       state.shade = msg.shade || null;
+      state.shape = msg.shape || null;
       state.codes = msg.codes;
     } else if (msg.type === 'scene') {
       buildScene(msg);
@@ -774,14 +804,7 @@
 
   setInterval(ping, 250);
   setInterval(info, 5000);
-  document.body.addEventListener('click', function (event) {
-    if (event.target === fullButton) return;
-    // a tap during an experiment changes nothing
-    if (state.scene && !debug) return;
-    state.showStatus = !state.showStatus;
-    showStatus();
-  });
-  fullButton.addEventListener('click', function () {
+  function goFull() {
     fullButton.classList.add('hidden');
     const root = document.documentElement;
     // a browser that cannot do it (an iPhone) does not get the button back
@@ -789,7 +812,25 @@
     if (root.requestFullscreen) root.requestFullscreen().catch(function () {});
     // keep the screen on, where the browser lets a page ask (it needs https, or this computer itself)
     if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
+  }
+  document.body.addEventListener('click', function (event) {
+    if (event.target === fullButton) return;
+    // A tap of a finger on a page that is not in full screen puts it there,
+    // also while an experiment runs: a browser lets a page fill the screen
+    // only when it is touched, so this is also how the computer does it
+    // through the USB cable (full_screen of the Hub in holocore/web.py)
+    const finger = event.pointerType === 'touch' ||
+                   !!(event.sourceCapabilities && event.sourceCapabilities.firesTouchEvents);
+    if (finger && !preview && !document.fullscreenElement && !state.fullGone) { goFull(); return; }
+    // otherwise a tap during an experiment changes nothing
+    if (state.scene && !debug) return;
+    state.showStatus = !state.showStatus;
+    showStatus();
   });
+  fullButton.addEventListener('click', goFull);
+  // the computer hears at once that the page filled the screen, or left the front
+  document.addEventListener('fullscreenchange', function () { info(); showStatus(); });
+  document.addEventListener('visibilitychange', info);
   connect();
   requestAnimationFrame(frame);
 })();

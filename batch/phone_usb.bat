@@ -17,6 +17,9 @@ rem file): the fly is held still and the heading is 0.
 rem Without a description it loads every experiment for the phone: those
 rem of web_experiments and the two that were run on the phone before
 rem (facilitation and the m-sequence test). Type a number to run one.
+rem Type full to put the page of the phone in full screen from here (it
+rem opens the page on the phone first if it is not open), and p for a
+rem preview in the browser of this computer.
 setlocal
 cd /d "%~dp0.."
 set "PY=.venv\Scripts\python.exe"
@@ -37,10 +40,10 @@ echo     http://localhost:%PORT%/
 echo.
 rem a folder stands for every json file in it
 if "%~1"=="" goto none
-"%PY%" run_web.py %* --port %PORT% --local
+"%PY%" run_web.py %* --port %PORT% --local --adb "%ADB%"
 goto done
 :none
-"%PY%" run_web.py web_experiments past_experiments\facilitation_phone.json past_experiments\mseq_test_phone.json --port %PORT% --local
+"%PY%" run_web.py web_experiments past_experiments\facilitation_phone.json past_experiments\mseq_test_phone.json --port %PORT% --local --adb "%ADB%"
 goto done
 :noadb
 echo.

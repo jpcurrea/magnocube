@@ -1921,7 +1921,9 @@ type the number of an experiment to run it, a to abort, f to flash the patch, q 
 Type `1` to run the first experiment, `a` to stop it, `f` to flash the
 patch for the photodiode, `q` to quit. `s` and `c` with numbers set the
 brightness corrections of the screen (see "The brightness of the screen"
-below). Several descriptions can be given;
+below), `p` opens a preview on this computer and `full` puts the page of
+the phone in full screen (see "A preview, and full screen from the
+computer" below). Several descriptions can be given;
 each gets a number. A folder stands for every json file in it, and one
 of those that a page cannot show is left out with a line that says why:
 ```
@@ -2099,6 +2101,46 @@ every run.
 To use a layout with a `web.config` from before, add the two lines above
 as its first screen. To go back to one flat screen, open the page with
 `?screen=front` or put `[screen front]` first.
+
+#### A preview, and full screen from the computer
+
+**A preview.** The program prints an address like
+`http://127.0.0.1:8770/?preview`, and `p` at its prompt opens it in the
+browser of this computer. That page draws what the screen of the phone is
+told to show, in the shape of that screen (the two halves of the folded
+phone side by side, as on the unfolded phone), with the name of the test
+in its words. It only watches: the experiment does not wait for it, it is
+not counted as a page, and nothing of it goes into the data file. So it
+can be opened and closed at any time. `?preview&screen=front` is the
+preview of another screen.
+
+It is a drawing of the same commands, not a picture of the phone:
+
+- it goes by the clock, so it shows where a phone that keeps its frame
+  rate is by now. If the phone drops frames, the preview does not show
+  it: the report at the end of a run and the data file do;
+- it shows the plain picture, without the brightness corrections, which
+  are there for the eye of the fly at its place;
+- the fly sees the two halves at a right angle, and the preview lays them
+  flat.
+
+**Full screen.** A browser lets a page fill the screen only when someone
+touches the page. So a tap anywhere on the page of the phone now does it
+(the button is still there), and `full` at the prompt of the program does
+that tap from here, through the USB cable with `adb`:
+
+1. if the page is not open on the phone, or is behind something, it asks
+   the phone to open it (in one tab, time after time);
+2. it taps the middle of the phone screen once;
+3. it says whether the page is in full screen now, and at what size.
+
+The tap is sent only when the phone reports that the page is in front and
+not in full screen, so it does not land on anything else. The screen of
+the phone must be on and unlocked. `batch\phone_usb.bat` hands the
+program its `adb`; started another way, the program looks for it on the
+path and where winget puts it, or takes `--adb FILE`. The parts on this
+computer were checked with a stand-in for `adb`, and the tap of a finger
+in a browser here. `full` was not tried on the phone.
 
 #### The brightness of the screen
 
