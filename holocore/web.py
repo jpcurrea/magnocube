@@ -916,15 +916,10 @@ class Show():
                 wavelength = float(args.get('wavelength', 25.))
                 if not wavelength > 0:
                     raise ValueError("the wavelength of a patch is more than 0")
-                window = args.get('window', 20.)
                 verts, coords = patch_verts(float(args.get('dist', 1.)))
                 # as holocore.stimuli.Grating has them: cycles in a radian, and radians
                 self.stimuli[name] = {'kind': 'patch', 'gain': gain, 'order': 0, 'verts': verts, 'coords': coords,
-                                      'grating': {'sf': 1. / np.radians(wavelength), 'tf': float(args.get('tf', 1.)),
-                                                  'contrast': float(args.get('contrast', 1.)),
-                                                  'orientation': float(np.radians(args.get('orientation', 0.))),
-                                                  'window': float(np.radians(window)) if window else 0.},
-                                      'args': args,
+                                      'grating': grating_of(args), 'args': args,
                                       'kept': np.array([wavelength, args.get('tf', 1.), args.get('contrast', 1.),
                                                         args.get('orientation', 0.)], dtype=float)}
             else:
@@ -1151,23 +1146,40 @@ class Show():
 
     def scene(self):
         """What the page needs to draw the stimuli, as plain data."""
-        out = []
-        for name, stim in self.stimuli.items():
-            item = {'name': name, 'kind': stim['kind'], 'order': stim['order'],
-                    'verts': np.round(stim['verts'].astype(float), 6).ravel().tolist()}
-            if stim['kind'] == 'cylinder':
-                images = [np.ascontiguousarray(img, dtype='uint8') for img in stim['images']]
-                item.update(coords=stim['coords'].astype(float).ravel().tolist(),
-                            inds=stim['inds'].tolist(), rows=int(images[0].shape[0]), cols=int(images[0].shape[1]),
-                            images=[base64.b64encode(img.tobytes()).decode('ascii') for img in images])
-            elif stim['kind'] == 'points':
-                item.update(size=stim['size'], color=stim['color'])
-            elif stim['kind'] == 'spot':
-                item.update(color=stim['color'])
-            else:
-                item.update(coords=stim['coords'].astype(float).ravel().tolist(), grating=stim['grating'])
-            out.append(item)
-        return out
+        return scene_items(self.stimuli)
+
+
+def grating_of(args):
+    """The grating of a patch for the page, from what its description
+    says: as holocore.stimuli.Grating has them, cycles in a radian, and
+    radians."""
+    window = args.get('window', 20.)
+    return {'sf': 1. / np.radians(float(args.get('wavelength', 25.))), 'tf': float(args.get('tf', 1.)),
+            'contrast': float(args.get('contrast', 1.)),
+            'orientation': float(np.radians(args.get('orientation', 0.))),
+            'window': float(np.radians(window)) if window else 0.}
+
+
+def scene_items(stimuli):
+    """Stimuli as a page takes them, as plain data: those of a Show,
+    or those that a data file kept (stored_stimuli)."""
+    out = []
+    for name, stim in stimuli.items():
+        item = {'name': name, 'kind': stim['kind'], 'order': stim['order'],
+                'verts': np.round(np.asarray(stim['verts']).astype(float), 6).ravel().tolist()}
+        if stim['kind'] == 'cylinder':
+            images = [np.ascontiguousarray(img, dtype='uint8') for img in stim['images']]
+            item.update(coords=stim['coords'].astype(float).ravel().tolist(),
+                        inds=stim['inds'].tolist(), rows=int(images[0].shape[0]), cols=int(images[0].shape[1]),
+                        images=[base64.b64encode(img.tobytes()).decode('ascii') for img in images])
+        elif stim['kind'] == 'points':
+            item.update(size=stim['size'], color=stim['color'])
+        elif stim['kind'] == 'spot':
+            item.update(color=stim['color'])
+        else:
+            item.update(coords=stim['coords'].astype(float).ravel().tolist(), grating=stim['grating'])
+        out.append(item)
+    return out
 
 
 def plain(value):
@@ -1350,6 +1362,10 @@ class Handler(socketserver.BaseRequestHandler):
                 sock.settimeout(None)
                 self.talk(hub, args.get('screen', ''), 'preview' in args)
                 return
+            # what a playback answers itself: the frames of its recording
+            own = hub.respond(path, args) if hasattr(hub, 'respond') else None
+            if own is not None:
+                return self.answer(*own)
             # a file of the page: only names of files in the folder of the page
             name = 'index.html' if path in ('/', '') else os.path.basename(path)
             fn = os.path.join(CLIENT_DIR, name)
@@ -1362,10 +1378,11 @@ class Handler(socketserver.BaseRequestHandler):
         except (OSError, ValueError, KeyError, ConnectionError):
             return
 
-    def answer(self, code, body, mime):
-        words = {200: 'OK', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed'}[code]
+    def answer(self, code, body, mime, headers=None):
+        words = {200: 'OK', 302: 'Found', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed'}[code]
+        more = ''.join(f"{key}: {val}\r\n" for key, val in (headers or {}).items())
         self.request.sendall(f"HTTP/1.1 {code} {words}\r\nContent-Type: {mime}\r\n"
-                             f"Content-Length: {len(body)}\r\nCache-Control: no-store\r\n"
+                             f"Content-Length: {len(body)}\r\nCache-Control: no-store\r\n{more}"
                              f"Connection: close\r\n\r\n".encode('ascii') + body)
 
     def talk(self, hub, screen, viewer=False):
@@ -2325,6 +2342,355 @@ class Hub():
             self.server.server_close()
 
 
+# -------------------------------------------------- playing a recording back
+def clean(value):
+    """Plain data with None where a number is not one: json has no nan."""
+    if isinstance(value, dict):
+        return {str(key): clean(val) for key, val in value.items()}
+    if isinstance(value, (list, tuple, np.ndarray)):
+        return [clean(val) for val in value]
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        return float(value) if np.isfinite(value) else None
+    if isinstance(value, bytes):
+        return value.decode('utf-8', 'replace')
+    return value
+
+
+def stored_stimuli(file, spec):
+    """The stimuli of a data file, as a Show has them, from what the
+    file kept of them: the pictures and the points are the stored
+    ones, and nothing is made again from a seed.
+
+    Parameters
+    ----------
+    file : h5py.File
+        A data file of a run on a page.
+    spec : dict
+        Its description, for the order of the stimuli.
+    """
+    group, out = file['stimuli'], {}
+    for name in [stim['name'] for stim in spec['stimuli']]:
+        if name not in group:
+            continue
+        sub = group[name]
+        text = sub.attrs['kind']
+        kind = text.decode('utf-8') if isinstance(text, bytes) else str(text)
+        text = sub.attrs['args']
+        args = json.loads(text.decode('utf-8') if isinstance(text, bytes) else text)
+        stim = {'kind': kind, 'gain': float(sub.attrs['gain']), 'order': int(sub.attrs['order']), 'args': args}
+        if kind == 'cylinder':
+            mesh_args = {key: val for key, val in args.items() if key != 'color'}
+            stim['verts'], stim['coords'], stim['inds'] = cylinder_mesh(**mesh_args)
+            stim['image'] = np.asarray(sub['image'])
+            stim['images'] = list(np.asarray(sub['pictures'])) if 'pictures' in sub else [stim['image']]
+            # the blur of each picture, in columns of the pattern
+            stim['blur_list'] = [float(val) for val in np.asarray(sub['picture_blur'])] if 'picture_blur' in sub else [0.]
+        else:
+            stim['verts'] = np.asarray(sub['verts'])
+            if kind == 'points':
+                stim['size'] = float(args.get('size', 2))
+                stim['color'] = [float(val) for val in build.as_color(args.get('color', 1.))]
+            elif kind == 'spot':
+                stim['color'] = [float(args.get('value', 0)) / 255.] * 3
+            elif kind == 'patch':
+                stim['coords'] = patch_verts(float(args.get('dist', 1.)))[1]
+                stim['grating'] = grating_of(args)
+        out[name] = stim
+    return out
+
+
+def of_a_page(fn):
+    """Whether a data file is that of a run on a page (run_web.py), which
+    plays in a browser, and not that of the rig, which plays in its window."""
+    import h5py
+    try:
+        with h5py.File(fn, 'r') as file:
+            kind = file.attrs.get('format', '')
+    except OSError:
+        return False
+    return (kind.decode('utf-8') if isinstance(kind, bytes) else str(kind)) == FORMAT
+
+
+def recording(fn, page=None):
+    """What a page needs to play a data file of a run on a page back.
+
+    Parameters
+    ----------
+    fn : str
+        The data file (..._web.h5). It is only read.
+    page : int, optional
+        The number of the page whose frames to play, if several pages
+        showed the run. Default: the one that reported the most.
+
+    Returns
+    -------
+    rec : dict
+        name, file, screen (the name of the screen of that page),
+        settings (those of the run), scene (the message that a page
+        builds its stimuli from, without its views), rows (one for each
+        frame that the page drew, as the file has them), columns,
+        tests (plain data about every test and rest: see below) and
+        about (plain data for the words of the page).
+    """
+    import h5py
+    with h5py.File(fn, 'r') as file:
+        kind = file.attrs.get('format', '')
+        if (kind.decode('utf-8') if isinstance(kind, bytes) else str(kind)) != FORMAT:
+            raise ValueError(f"{fn} is not the data file of a run on a page (those end in _web.h5). A recording "
+                             f"of the rig plays with: python run_gui.py --play FILE")
+        text = lambda val: val.decode('utf-8') if isinstance(val, bytes) else str(val)
+        spec = json.loads(text(file.attrs['description']))
+        settings = json.loads(text(file.attrs['settings']))
+        held = {int(num): sub for num, sub in file['pages'].items() if 'frames' in sub and len(sub['frames'])}
+        if not held:
+            raise ValueError(f"{fn} holds no frames of a page: no page was connected during the run, or it "
+                             f"ended before the first report of one")
+        if page is None:
+            page = max(held, key=lambda num: len(held[num]['frames']))
+        if int(page) not in held:
+            raise ValueError(f"{fn} has no frames of page {page}. It has those of page "
+                             f"{', '.join(str(num) for num in sorted(held))}")
+        sub = held[int(page)]
+        rows = np.asarray(sub['frames'], dtype='<f8')
+        columns = json.loads(text(sub.attrs['columns']))
+        screen = text(sub.attrs['screen'])
+        info = json.loads(text(sub.attrs['info'])) if 'info' in sub.attrs else {}
+        if screen not in settings['screens']:
+            raise ValueError(f"{fn}: the page was the screen {screen}, which its settings do not have")
+        stimuli = stored_stimuli(file, spec)
+        want = list(FRAME_COLUMNS)
+        for name, stim in stimuli.items():
+            want += [f"{name}_angle", f"{name}_shown"]
+            want += ([f"{name}_x", f"{name}_y", f"{name}_z", f"{name}_pitch", f"{name}_roll"] if stim['kind'] == 'points'
+                     else [f"{name}_rise"] if stim['kind'] in ('spot', 'patch') else [f"{name}_contrast"])
+        if columns != want or rows.ndim != 2 or rows.shape[1] != len(columns):
+            raise ValueError(f"{fn}: the frames of page {page} are not in the columns that its stimuli have, "
+                             f"so they cannot be drawn again")
+        grp = file['tests']
+        is_test = np.asarray(grp['is_test']).astype(bool)
+        params = [json.loads(text(val)) for val in grp['params'][:]]
+        starts, headings = np.asarray(grp['start'], dtype=float), np.asarray(grp['start_heading'], dtype=float)
+        planned = len(grp['order'])
+        about = {'experiment': text(file.attrs['experiment']), 'aborted': bool(file.attrs.get('aborted', False)),
+                 'camera': text(file.attrs.get('camera', '')), 'planned': planned, 'page': int(page),
+                 'freq': float(file.attrs.get('display_freq', 120.)),
+                 'refresh': info.get('refresh'), 'width': info.get('width'), 'height': info.get('height'),
+                 'agent': info.get('agent', '')}
+    # every frame in the order of its time, and which are of each test or rest
+    rows = rows[np.argsort(rows[:, 1], kind='stable')]
+    row_of = rows[:, FRAME_COLUMNS.index('test')].astype(int)
+    tests, number = [], 0
+    for num in range(len(is_test)):
+        number += bool(is_test[num])
+        here = np.flatnonzero(row_of == num)
+        shown, values = params[num].get('shown', {}), params[num].get('values', {})
+        pictures = {}
+        for name, stim in stimuli.items():
+            if stim['kind'] == 'cylinder' and name in shown:
+                # the picture with the blur of this test (see Show.picture)
+                blur = round(float(shown[name].get('blur') or 0.) * stim['image'].shape[1] / 360., 4)
+                near = int(np.argmin(np.abs(np.array(stim['blur_list']) - blur)))
+                pictures[name] = near if abs(stim['blur_list'][near] - blur) < 1e-3 else 0
+        ground = values.get('background')
+        if not (isinstance(ground, (list, tuple)) and len(ground) == 4
+                and all(isinstance(val, (int, float)) for val in ground)):
+            ground = None
+        said = ', '.join(f"{key} {val}" for key, val in values.items())
+        tests.append({'is_test': bool(is_test[num]), 'number': number, 'start': float(starts[num]),
+                      'start_heading': float(headings[num]), 'pictures': pictures,
+                      'ground': None if ground is None else [float(val) for val in ground[:3]],
+                      'first': int(here[0]) if len(here) else -1, 'last': int(here[-1]) if len(here) else -1,
+                      'words': said if len(said) <= 240 else said[:237] + '...'})
+    about['tests'] = int(is_test.sum())
+    scene = {'type': 'scene', 'run': 1, 'name': spec.get('name', ''), 'far': float(spec.get('far', 5.)),
+             'background': [float(val) for val in spec.get('background', (0., 0., 0., 0.))],
+             'tracked': True, 'stimuli': scene_items(stimuli), 'columns': columns}
+    return {'name': spec.get('name', ''), 'file': os.path.abspath(fn), 'screen': screen, 'settings': settings,
+            'scene': scene, 'rows': rows, 'columns': columns, 'tests': tests, 'about': about}
+
+
+class Playback():
+    """A recording, for the pages that play it back.
+
+    It stands where the Hub stands for a run: the same server hands
+    out the same page, and a page that connects is told the screen of
+    the recording, its stimuli and its tests. The frames come as
+    numbers at /rows.bin. Nothing is run, measured or stored, and
+    there is no camera.
+
+    Parameters
+    ----------
+    rec : dict
+        As recording() gives it.
+    port : int, default=0
+        The port to serve at: 0 for any that is free.
+    field : dict, optional
+        The field of view of the fly (see holocore.eyes), for the
+        pictures of what the fly sees.
+    """
+
+    def __init__(self, rec, port=0, field=None):
+        self.rec = rec
+        stored = rec['settings']
+        # only this computer can open it, and only the screen of the recording is there
+        self.settings = {'server': {'host': '127.0.0.1', 'port': int(port), 'key': ''},
+                         'screens': {rec['screen']: stored['screens'][rec['screen']]},
+                         'display': stored['display'], 'patch': stored['patch']}
+        self.field = eyes.check(field or {})
+        self.lock = threading.Lock()
+        self.count = 0
+        self.clients = []
+        self.body = np.ascontiguousarray(rec['rows'], dtype='<f8').tobytes()
+        self.server = None
+
+    def serve(self):
+        self.server = Server((self.settings['server']['host'], self.settings['server']['port']), Handler)
+        self.server.hub = self
+        self.settings['server']['port'] = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def address(self, view='map'):
+        """The address of the page: view is 'screen', 'map' or 'fisheye'."""
+        port = self.settings['server']['port']
+        return f"http://127.0.0.1:{port}/?preview" + ('' if view == 'screen' else f"&view={view}")
+
+    def respond(self, path, args):
+        """What this answers to a request that is not a file of the
+        page: (code, body, mime, headers), or None."""
+        if path == '/rows.bin':
+            return 200, self.body, 'application/octet-stream', {}
+        if path in ('/', '') and 'preview' not in args:
+            # the page plays a recording only as a preview
+            return 302, b'', 'text/plain', {'Location': '/?preview&view=map'}
+        return None
+
+    def note(self, address, kind, text):
+        print(f"playback    - {address} {text}")
+
+    def add_client(self, sock, address, screen, viewer=False):
+        rec = self.rec
+        name = rec['screen']
+        screen = self.settings['screens'][name]
+        with self.lock:
+            self.count += 1
+            client = Client(sock, address, self.count, name, True)
+            self.clients.append(client)
+        colors = screen.get('colors', COLOR_DEFAULTS)
+        client.send(clean({'type': 'hello', 'id': client.number, 'screen': name, 'time': provenance.clock(),
+                           'preview': True, 'shape': screen_shape(screen), 'display': self.settings['display'],
+                           'patch': screen_patch(screen, self.settings['patch']), 'shade': None, 'colors': colors,
+                           'eye': {'field': self.field,
+                                   'views': [{'rect': view['rect'], 'matrix': view['matrix'].T.ravel().tolist()}
+                                             for view in screen_views(screen)]},
+                           'views': [view['name'] for view in screen_views(screen)],
+                           'rate': rec['about']['freq'], 'codes': {'sample': SAMPLE, 'frames': FRAMES}}))
+        scene = dict(rec['scene'])
+        scene['views'] = [{'name': view['name'], 'rect': view['rect'], 'matrix': view['matrix'].T.ravel().tolist()}
+                          for view in screen_views(screen, far=scene['far'])]
+        client.send(scene)
+        client.send(clean({'type': 'recording', 'file': os.path.basename(rec['file']), 'name': rec['name'],
+                           'rows': int(len(rec['rows'])), 'cols': int(len(rec['columns'])),
+                           'tests': rec['tests'], 'about': rec['about']}))
+        print(f"playback    - page {client.number} opened")
+        return client
+
+    def remove_client(self, client):
+        client.close()
+        with self.lock:
+            if client in self.clients:
+                self.clients.remove(client)
+
+    def got_text(self, client, msg):
+        if msg.get('type') == 'ping':
+            client.send({'type': 'pong', 't0': msg.get('t0'), 'time': provenance.clock()})
+
+    def got_binary(self, client, data):
+        pass
+
+    def close(self):
+        if self.server is not None:
+            self.server.shutdown()
+            self.server.server_close()
+
+
+def play(fn, page=None, port=0, view='map', config=None, browser=True, lines=None):
+    """Play a data file of a run on a page back, in a browser on this
+    computer (python run_web.py --play FILE).
+
+    Parameters
+    ----------
+    fn : str
+        The data file. It is only read.
+    page : int, optional
+        Which page of the run, if there were several.
+    port : int, default=0
+        The port: 0 for any that is free.
+    view : str, default='map'
+        What the page starts with: 'screen', 'map' or 'fisheye'.
+    config : str, optional
+        A settings file whose [eyes] gives the field of view of the
+        fly. Without it, or if it is not there, that of holocore.eyes.
+    browser : bool, default=True
+        Whether to open the page.
+    lines : iterable, optional
+        Where the commands come from (default: what is typed).
+    """
+    try:
+        rec = recording(fn, page)
+    except (OSError, KeyError, ValueError) as err:
+        print(f"cannot play {fn}: {err}")
+        return 2
+    field = None
+    if config and os.path.isfile(config):
+        try:
+            field = read_settings(config).get('eyes')
+        except (OSError, ValueError) as err:
+            print(f"playback    - the field of view of holocore.eyes is used ({config}: {err})")
+    hub = Playback(rec, port=port, field=field)
+    try:
+        hub.serve()
+    except OSError as err:
+        print(f"\nthe port {port} cannot be used: {err}\n")
+        return 2
+    about, rows = rec['about'], rec['rows']
+    seconds = float(rows[-1, 1] - rows[0, 1])
+    print(f"playback    - {rec['file']}")
+    print(f"playback    - {about['experiment']}: {about['tests']} test{'s' * (about['tests'] != 1)} "
+          f"of {about['planned']}{' (aborted)' if about['aborted'] else ''}, {len(rows)} frames that page "
+          f"{about['page']} drew in {seconds:.1f} s, screen {rec['screen']}")
+    print(f"playback    - {hub.address(view)}")
+    print("p opens the page again (p screen, p fisheye: with that picture), q quits. In the page: space plays, "
+          "the arrows step, v changes the picture")
+    if browser:
+        webbrowser.open(hub.address(view))
+    try:
+        for line in (sys.stdin if lines is None else lines):
+            parts = line.strip().lower().split()
+            if not parts:
+                continue
+            if parts[0] in ('q', 'quit', 'exit'):
+                break
+            if parts[0] in ('p', 'preview') and len(parts) <= 2:
+                look = {'fly': 'map'}.get(parts[1], parts[1]) if len(parts) > 1 else view
+                if look in ('screen', 'map', 'fisheye'):
+                    webbrowser.open(hub.address(look))
+                    continue
+            print("playback    - p (p screen, p map, p fisheye) opens the page, q quits")
+        else:
+            # nothing can be typed (started without a console): serve until this is stopped
+            if lines is None:
+                while True:
+                    time.sleep(3600)
+    except KeyboardInterrupt:
+        pass
+    hub.close()
+    return 0
+
+
 def fine_timer(on):
     """On Windows a sleep lasts 16 ms unless the timer is asked for
     more, which would add that much to the delay now and then."""
@@ -2360,7 +2726,16 @@ def main(argv=None):
         prog='python run_web.py',
         description="Show experiments on a phone or another device with a browser, in closed loop "
                     "with the fly that this computer tracks. See 'Stimulus on a phone' in the README.")
-    parser.add_argument('descriptions', nargs='+',
+    parser.add_argument('--play', default=None, metavar='H5_FILE',
+                        help="play the data file of a run on a page back, in a browser on this computer: the "
+                             "screen as the page drew it, frame by frame, and what the fly saw of it. Nothing "
+                             "else is needed with it, and --page, --port and --view go with it")
+    parser.add_argument('--page', type=int, default=None,
+                        help="with --play: the number of the page whose frames to play, if several showed the run")
+    parser.add_argument('--view', default='map', choices=('screen', 'map', 'fisheye'),
+                        help="with --play: the picture that the page starts with (default: map)")
+    parser.add_argument('--no-browser', action='store_true', help="with --play: do not open the page")
+    parser.add_argument('descriptions', nargs='*',
                         help="the experiments: json files as holocore.build and the builder window make them, "
                              "or folders, for every json file in them (one that a page cannot show is left "
                              "out, with a line that says why)")
@@ -2402,6 +2777,11 @@ def main(argv=None):
                         help="run the first experiment as soon as this many pages are connected, then quit")
     parser.add_argument('--wait', type=float, default=60., help="how long --auto waits for the pages (seconds)")
     args = parser.parse_args(argv)
+    if args.play:
+        return play(args.play, page=args.page, port=args.port or 0, view=args.view, config=args.config,
+                    browser=not args.no_browser)
+    if not args.descriptions:
+        parser.error("give a description (a json file) or a folder of them, or --play with a data file")
 
     from holocore.camera import Camera
     settings = read_settings(args.config)

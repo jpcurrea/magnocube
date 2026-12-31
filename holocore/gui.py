@@ -1503,6 +1503,8 @@ def main(argv=None):
               "python -m holocore.builder --help")
         print("With --play, the options are --viewport and --experiments:  "
               "python -m holocore.playback --help")
+        print("A data file of a run on a phone (..._web.h5) plays in the browser, as with:  "
+              "python run_web.py --play FILE")
         return 0
     play = None
     if '--play' in argv:
@@ -1519,6 +1521,11 @@ def main(argv=None):
         if not os.path.isfile(play):
             print(f"cannot play {play}: there is no such file")
             return 2
+        # the data file of a run on a page has no video of this window: it
+        # plays in the browser, on the page that drew it
+        from holocore import web
+        if web.of_a_page(play):
+            return web.play(play)
         try:
             playback.Recording(play)
         except (OSError, ValueError, KeyError) as err:

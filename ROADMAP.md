@@ -188,6 +188,12 @@ text of the settings file that it writes (`web.config`), and one in
   taken from that. Not built: a picture through the ommatidia (one sample
   for each, with its acceptance angle), the angles of the rig window in a
   settings file, and a film of the panel saved with a recording.
+- [x] **Playing a run on the phone back** (built on 2026-12-31):
+  `python run_web.py --play FILE_web.h5`, or `batch\play.bat` with such a
+  file, opens the preview page on the frames that the page of the run
+  reported: the screen, or what the fly saw of it as a map or a fisheye,
+  with a band to move through the tests. Not built: the video of the fly
+  and the heading plots next to it, for runs with a camera.
 - [ ] **Which colours a screen uses** (built on 2026-12-31): `channels`
   and `ref_channels` under `[screen]` of a viewport config file for the
   window of the rig; `channels` and `patch_channels` under a `[screen ...]`

@@ -935,6 +935,11 @@ works on any computer that has the data folder. With `what the fly sees` of
 the display menu, the panel at the side shows that stimulus from where the
 fly was, frame by frame.
 
+The data file of a run on a phone (`..._web.h5`) is played in the browser
+instead, by the page that drew it: `--play` and `batch\play.bat` see which
+kind a file is and start that player (see "Playing a run back" under
+"Stimulus on a phone or another device").
+
 - The bar under the video is the whole recording, with a block for each
   test in the order they ran, and a red mark where a run was aborted. Click
   or drag in it to go to a moment.
@@ -2460,6 +2465,55 @@ holds:
 At the end of a run the program prints the delay from a camera frame to
 its heading being sent, and for each page the frame rate, the number of
 late frames, and how old the heading was when a frame was drawn.
+
+#### Playing a run back
+
+```
+python run_web.py --play data/spot_lattice_phone/2026_12_30_15_51_50_web.h5
+batch\play.bat data\spot_lattice_phone\2026_12_30_15_51_50_web.h5
+```
+opens the preview page in the browser of this computer on the frames of
+that data file. No phone, camera or network is needed, and the file is only
+read. Each frame is drawn from its row of `pages/<n>/frames`: the angle and
+place of every stimulus as the page reported them, the heading that the
+page used, and whether the patch was lit. So this is what the phone drew,
+frame by frame, with the frames it dropped left out as they were on the
+phone, and not what it was told to draw.
+
+It starts as the map of what the fly sees (`--view screen` or
+`--view fisheye` starts with another picture, and `v` in the page changes
+it, as in the preview). With a camera in the run, the map turns with the
+heading of each frame. Without one the fly is taken to face the middle of
+the screen, which for the folded phone is the fold, 45 degrees from the
+middle of either half.
+
+The band under the picture is the whole recording: a block for each test
+with its number, and a darker one for each rest. Click or drag in it to go
+to a moment. The line under it says the time, the frame, the test and the
+values of that test.
+
+| key | |
+|---|---|
+| space | play or pause (also the button) |
+| left, right | one frame back or on, ten with shift |
+| up, down | the first frame of the next or the previous test |
+| home, end | the first or the last frame |
+| `[` `]` | slower or faster, from 0.1x to 4x (also the list) |
+| `v` | the screen, the map, the fisheye |
+
+Playing goes by the times of the frames, so at 1x a monitor of 60 Hz shows
+every other frame of a phone that drew 120 a second: step with the arrows,
+or slow it down, to see each one. `--page N` plays the frames of another
+page of a run that several pages showed (without it, the page with the most
+frames), and `--port` sets the port (without it, any free one). At the
+prompt, `p` opens the page again and `q` quits.
+
+Not here: the video of the fly and the plots of its heading (the window of
+`run_gui.py` has those for the rig), and the brightness corrections, which
+the page leaves out as the preview does. The player was checked in a
+browser on this computer, on recordings of the phone and on a run made here
+with a bar, dots, a spot and a grating, whose pictures it drew again pixel
+for pixel.
 
 #### Timing
 

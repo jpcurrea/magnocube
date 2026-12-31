@@ -15,13 +15,25 @@
             background: rgba(0, 0, 0, .6); font: 12px/1.4 monospace; white-space: pre; pointer-events: none; }
   #full { position: fixed; right: 8px; top: 8px; padding: 10px 14px; font: 14px sans-serif;
           color: #ddd; background: #333; border: 1px solid #666; border-radius: 4px; }
-  .hidden { display: none; }
+  /* the band of a recording that is played back, under the picture */
+  #play { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; background: #000; color: #ddd;
+          font: 13px sans-serif; }
+  #bar { position: static; display: block; width: calc(100% - 16px); height: 24px; margin: 4px 8px 0 8px;
+         cursor: pointer; }
+  #playline { margin: 4px 8px 0 8px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+  #playline button, #playline select { font: 13px sans-serif; color: #ddd; background: #333;
+                                       border: 1px solid #666; border-radius: 3px; padding: 2px 8px; margin-right: 6px; }
+  .hidden, #play.hidden { display: none; }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
 <pre id="status">connecting</pre>
 <button id="full">full screen</button>
+<div id="play" class="hidden">
+<canvas id="bar"></canvas>
+<div id="playline"><button id="playbutton">play</button><select id="speed"></select><span id="playtext"></span></div>
+</div>
 <script src="stim.js"></script>
 </body>
 </html>

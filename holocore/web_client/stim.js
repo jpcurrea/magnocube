@@ -82,6 +82,12 @@
   // v goes from one to the next, and ?preview&view=map starts with one
   state.look = !preview ? 'screen' : ({map: 'map', fly: 'map', fisheye: 'fisheye'}[query.get('view')] || 'screen');
   state.eye = null;          // where each view looks and the field of the eyes, from the computer
+  // a recording that is played back (python run_web.py --play FILE): a preview
+  // that draws the frames that a page reported, one row of numbers for each
+  // (see the message 'recording' below)
+  state.play = null;
+  const PLAY_HIGH = 60;      // the height of its band under the picture, as in index.html
+  const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4];
   state.eyeFailed = false;
   state.eyeHeading = 0;
   // the size of what is drawn into: the page, or the picture of the screen
@@ -294,20 +300,22 @@
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
+    // a recording that is played back has its band at the bottom
+    const room = Math.max(window.innerHeight - (state.play ? PLAY_HIGH : 0), 1);
     if (preview && state.look !== 'screen') {
       // what the fly sees has the whole window
       canvas.style.width = window.innerWidth + 'px';
-      canvas.style.height = window.innerHeight + 'px';
+      canvas.style.height = room + 'px';
       canvas.style.left = '0px';
       canvas.style.top = '0px';
     } else if (preview && state.shape) {
       // as large as the window lets it be in the shape of the screen, in its middle
-      const fit = Math.min(window.innerWidth / state.shape[0], window.innerHeight / state.shape[1]);
+      const fit = Math.min(window.innerWidth / state.shape[0], room / state.shape[1]);
       const wide = Math.max(Math.floor(state.shape[0] * fit), 1), high = Math.max(Math.floor(state.shape[1] * fit), 1);
       canvas.style.width = wide + 'px';
       canvas.style.height = high + 'px';
       canvas.style.left = Math.floor((window.innerWidth - wide) / 2) + 'px';
-      canvas.style.top = Math.floor((window.innerHeight - high) / 2) + 'px';
+      canvas.style.top = Math.floor((room - high) / 2) + 'px';
     }
     const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
@@ -621,6 +629,15 @@
     state.frames += 1;
     const scene = state.scene, test = state.test;
     const now = stamp / 1000 + state.offset;       // the time of this frame on the clock of the computer
+    // a recording that is played back: the frame of it to show now (shot),
+    // and what its test or rest says that the frame does not (shotTest)
+    const play = preview && scene && state.play ? state.play : null;
+    let shot = null, shotTest = null;
+    if (play) {
+      playStep(passed);
+      shot = play.rows.subarray(play.index * play.cols, (play.index + 1) * play.cols);
+      shotTest = shot[4] >= 0 ? (play.tests[shot[4]] || null) : null;
+    }
     // a preview of what the fly sees draws the screen into a picture first
     const eyed = eyeBegin();
     size.w = eyed ? eyeTarget.width : canvas.width;
@@ -657,12 +674,17 @@
     }
     // an experiment without the camera: the fly faces straight ahead
     if (!scene.tracked) heading = 0;
-    const time = test ? Math.max(now - test.time, 0) : 0;
+    if (play) { heading = shot[3]; number = shot[2]; }
+    const time = play ? (shotTest ? Math.max(shot[1] - shotTest.start, 0) : 0) :
+                 (test ? Math.max(now - test.time, 0) : 0);
     // a preview is where the screen should be by now, however many frames it drew itself
-    if (preview && test) test.count = Math.max(Math.round(time * test.freq), 0);
+    if (preview && test && !play) test.count = Math.max(Math.round(time * test.freq), 0);
     // the background: that of the experiment, or what the test says
     let bg = scene.background, ground = NaN;
-    if (test && test.ground) {
+    if (play) {
+      if (shotTest && shotTest.ground) bg = shotTest.ground;
+      if (isFinite(shot[7])) { ground = shot[7]; bg = [ground, ground, ground]; }
+    } else if (test && test.ground) {
       if (test.ground.color) {
         bg = test.ground.color;
       } else {
@@ -683,9 +705,25 @@
     gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    const row = [stamp, now, number, heading, test ? test.row : -1, 0, test ? test.count : -1, ground];
+    const row = play ? [shot[0], shot[1], shot[2], shot[3], shot[4], 0, shot[6], shot[7]] :
+                [stamp, now, number, heading, test ? test.row : -1, 0, test ? test.count : -1, ground];
     const drawn = {};
-    if (test) {
+    if (play) {
+      // what the page reported of each stimulus for this frame
+      for (const stim of scene.stimuli) {
+        const at = play.at[stim.name], angle = shot[at];
+        if (!isFinite(angle)) continue;
+        const points = stim.kind === 'points', placed = stim.kind === 'spot' || stim.kind === 'patch';
+        drawn[stim.name] = {
+          angle: angle, shown: shot[at + 1] === 1,
+          pos: points ? [shot[at + 2], shot[at + 3], shot[at + 4]] : [0, 0, 0],
+          rise: placed ? shot[at + 2] : null,
+          yaw: isFinite(heading) ? heading : (shotTest ? shotTest.start_heading || 0 : 0),
+          tilt: points && (shot[at + 5] || shot[at + 6]) ? [shot[at + 5], shot[at + 6]] : null,
+          picture: (shotTest && shotTest.pictures[stim.name]) || 0,
+          contrast: points || placed || !isFinite(shot[at + 2]) ? 1 : shot[at + 2]};
+      }
+    } else if (test) {
       for (const stim of scene.stimuli) {
         const item = test.items[stim.name];
         if (!item) continue;
@@ -716,6 +754,8 @@
                             tilt: item.tilt ? [item.tilt[0] * time, item.tilt[1] * time] : null,
                             picture: item.picture || 0, contrast: contrast};
       }
+    }
+    if (test || play) {
       // every view draws the same stimuli, in its own part of the page
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.SCISSOR_TEST);
@@ -784,7 +824,9 @@
     // light for a few frames at the start of a test and at every change
     let lit = state.flashLeft > 0 ? 1 : 0;
     if (state.flashLeft > 0) state.flashLeft -= 1;
-    if (test && test.light) {
+    if (play) {
+      lit = shot[5];
+    } else if (test && test.light) {
       const light = test.light;
       if (light.levels) {
         lit = (test.once && test.count >= light.levels.length) ? 0 : pick(light.levels, true, test, time);
@@ -861,8 +903,11 @@
        (state.views.length > 1 ? ' (' + state.views.join(', ') + ')' : '') : 'not connected') +
        (desync ? ', desync' : '') + '\n' +
       'screen    ' + state.refresh.toFixed(1) + ' frames a second, ' + canvas.width + ' x ' + canvas.height + '\n' +
-      'network   ' + state.roundTrip.toFixed(1) + ' ms there and back\n' +
-      'heading   ' + (sample ? (sample.smooth * 180 / Math.PI).toFixed(1) + ' deg, ' + age.toFixed(0) + ' ms old' : 'none yet') + '\n' +
+      (state.play ? 'heading   ' + (isFinite(state.play.rows[state.play.index * state.play.cols + 3]) ?
+                                    (state.play.rows[state.play.index * state.play.cols + 3] * 180 / Math.PI).toFixed(1) +
+                                    ' deg in this frame' : 'none in this recording') + '\n' :
+       'network   ' + state.roundTrip.toFixed(1) + ' ms there and back\n' +
+       'heading   ' + (sample ? (sample.smooth * 180 / Math.PI).toFixed(1) + ' deg, ' + age.toFixed(0) + ' ms old' : 'none yet') + '\n') +
       (state.shadeFailed ? 'this device cannot make the brightness of the screen even\n' :
        shadeOn() ? 'brightness made even: slant power ' + state.shade.skew.power + ', crease ' +
                    state.shade.crease.depth + '\n' : '') +
@@ -870,12 +915,15 @@
        'colours   the stimulus in ' + state.colors.channels + ', the patch in ' + state.colors.patch_channels + '\n' : '') +
       (state.scene ? state.scene.name + (state.test ? ', ' + state.test.label : '') : 'nothing is running') + '\n' +
       (preview ? (state.eyeFailed ? 'this browser cannot draw what the fly sees\n' : '') +
-                 (state.look === 'screen' ? 'what the screen is told to show' :
+                 (state.look === 'screen' ? (state.play ? 'what the page drew' : 'what the screen is told to show') :
                   'what the fly sees of the screen, as a ' + (state.look === 'map' ? 'map of all directions' : 'fisheye') +
                   ': straight ahead in the middle,\nstraight back at the ' + (state.look === 'map' ? 'two ends' : 'rim') +
                   '. Black: no eye looks there. Dark: no screen there.\nred: both eyes see between these lines. ' +
                   'green, blue: where the right and left eye stop') +
-                 ', by the clock.\nv: the screen, what the fly sees as a map, as a fisheye. Click to hide this' :
+                 (state.play ? '.\nEvery frame is drawn as the page of the run reported it.' : ', by the clock.') +
+                 '\nv: the screen, what the fly sees as a map, as a fisheye. Click to hide this' +
+                 (state.play ? '\nspace: play or pause. left, right: one frame (ten with shift). up, down: the ' +
+                               'next and the previous test.\nhome, end: the ends. [ and ]: the speed' : '') :
        (touches && !document.fullscreenElement && !state.fullGone ? 'tap for full screen' : 'tap to hide this') +
        '. It is hidden while an experiment runs');
   }
@@ -972,8 +1020,176 @@
       state.test = null;
       state.scene = null;
       showStatus();
+    } else if (msg.type === 'recording') {
+      loadRecording(msg);
     }
   }
+
+  // ---- a recording that is played back (a preview only).
+  // The computer says what the recording is: its tests and rests, and for
+  // each what a frame does not say (which picture of a cylinder, the colour
+  // of the background). The frames themselves are numbers at /rows.bin, one
+  // row for each frame that the page of the run drew, in the columns that
+  // the page reports (see the end of frame). Drawing a frame again is
+  // drawing its stimuli at the angles of its row.
+  const playBox = document.getElementById('play'), bar = document.getElementById('bar');
+  const playButton = document.getElementById('playbutton'), speedBox = document.getElementById('speed');
+  const playText = document.getElementById('playtext');
+  for (const speed of SPEEDS) {
+    const option = document.createElement('option');
+    option.value = String(speed);
+    option.textContent = speed + 'x';
+    if (speed === 1) option.selected = true;
+    speedBox.appendChild(option);
+  }
+
+  function loadRecording(msg) {
+    if (!preview || !state.scene) return;
+    const scene = state.scene;
+    fetch('/rows.bin' + location.search).then(function (answer) { return answer.arrayBuffer(); }).then(function (data) {
+      const rows = new Float64Array(data), cols = msg.cols, n = msg.rows;
+      // where the numbers of each stimulus start in a row, after those of the frame
+      const at = {};
+      let place = 8;
+      for (const stim of scene.stimuli) {
+        at[stim.name] = place;
+        place += 2 + (stim.kind === 'points' ? 5 : 1);
+      }
+      if (rows.length !== n * cols || place !== cols || !n) {
+        problem('the frames of this recording are not as its stimuli say: ' + rows.length + ' numbers for ' +
+                n + ' frames of ' + cols + ' (' + place + ' expected)');
+        return;
+      }
+      // the time of each frame since the first, on the clock of the computer of the run
+      const times = new Float64Array(n);
+      for (let i = 0; i < n; i++) times[i] = rows[i * cols + 1] - rows[1];
+      state.play = {file: msg.file, name: msg.name, about: msg.about, tests: msg.tests, rows: rows, cols: cols, n: n,
+                    at: at, times: times, index: 0, clock: 0, playing: false, speed: 1, shown: -1, was: null};
+      document.title = 'playback: ' + msg.file;
+      playBox.classList.remove('hidden');
+      resize();
+      showPlay();
+      showStatus();
+    }).catch(function (err) { problem('the frames of the recording did not come: ' + err); });
+  }
+
+  // the frame that the time of the playback has come to
+  function playStep(passed) {
+    const play = state.play;
+    if (play.playing) {
+      play.clock += passed * play.speed;
+      const end = play.times[play.n - 1];
+      if (play.clock >= end) { play.clock = end; play.playing = false; }
+      let i = play.index;
+      while (i + 1 < play.n && play.times[i + 1] <= play.clock) i += 1;
+      play.index = i;
+    }
+    if (play.index !== play.shown || play.playing !== play.was) showPlay();
+  }
+
+  function playSeek(index) {
+    const play = state.play;
+    if (!play) return;
+    play.index = Math.max(0, Math.min(play.n - 1, Math.round(index)));
+    play.clock = play.times[play.index];
+  }
+
+  function playToggle() {
+    const play = state.play;
+    if (!play) return;
+    // at the end, play starts over
+    if (!play.playing && play.index >= play.n - 1) playSeek(0);
+    play.playing = !play.playing;
+  }
+
+  // the band: a block for each test and rest, as wide as its time, and where the playback is
+  function showPlay() {
+    const play = state.play;
+    play.shown = play.index;
+    play.was = play.playing;
+    const ratio = window.devicePixelRatio || 1;
+    const wide = Math.max(Math.round(bar.clientWidth * ratio), 1), high = Math.max(Math.round(bar.clientHeight * ratio), 1);
+    if (bar.width !== wide || bar.height !== high) { bar.width = wide; bar.height = high; }
+    const pen = bar.getContext('2d'), total = Math.max(play.times[play.n - 1], 1e-9);
+    pen.fillStyle = '#101216';
+    pen.fillRect(0, 0, wide, high);
+    pen.font = Math.round(11 * ratio) + 'px sans-serif';
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    for (const test of play.tests) {
+      if (test.first < 0) continue;
+      const x0 = play.times[test.first] / total * wide;
+      const x1 = (test.last + 1 < play.n ? play.times[test.last + 1] : total) / total * wide;
+      pen.fillStyle = test.is_test ? '#4a5e82' : '#262c3a';
+      pen.fillRect(x0, 0, Math.max(x1 - x0 - 1, 1), high);
+      if (test.is_test && x1 - x0 > 22 * ratio) {
+        pen.fillStyle = '#d0d4dc';
+        pen.fillText(String(test.number), (x0 + x1) / 2, high / 2);
+      }
+    }
+    pen.fillStyle = '#ffffff';
+    pen.fillRect(Math.min(play.clock / total * wide, wide - 2 * ratio), 0, 2 * ratio, high);
+    const row = play.index * play.cols, test = play.rows[row + 4] >= 0 ? play.tests[play.rows[row + 4]] : null;
+    const about = play.about;
+    playButton.textContent = play.playing ? 'pause' : 'play';
+    playText.textContent =
+      play.clock.toFixed(2) + ' s of ' + total.toFixed(2) + ' s    frame ' + (play.index + 1) + ' of ' + play.n +
+      '    ' + (!test ? 'between tests' : test.is_test ? 'test ' + test.number + ' of ' + about.tests :
+                'rest before test ' + (test.number + 1)) +
+      (test && test.words ? '    ' + test.words : '') + '    ' + play.file;
+  }
+
+  // a click or a drag in the band goes to that time
+  let dragging = false;
+  function seekAt(event) {
+    const play = state.play;
+    if (!play) return;
+    const box = bar.getBoundingClientRect();
+    const time = Math.max(0, Math.min(1, (event.clientX - box.left) / Math.max(box.width, 1))) * play.times[play.n - 1];
+    // the last frame that is not after it
+    let low = 0, high = play.n - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (play.times[mid] <= time) low = mid; else high = mid - 1;
+    }
+    playSeek(low);
+  }
+  bar.addEventListener('mousedown', function (event) { dragging = true; seekAt(event); event.preventDefault(); });
+  window.addEventListener('mousemove', function (event) { if (dragging) seekAt(event); });
+  window.addEventListener('mouseup', function () { dragging = false; });
+  playButton.addEventListener('click', function () { playToggle(); playButton.blur(); });
+  speedBox.addEventListener('change', function () {
+    if (state.play) state.play.speed = Number(speedBox.value) || 1;
+    speedBox.blur();
+  });
+  window.addEventListener('keydown', function (event) {
+    const play = state.play;
+    if (!play) return;
+    const key = event.key, many = event.shiftKey ? 10 : 1;
+    if (key === ' ') {
+      playToggle();
+    } else if (key === 'ArrowRight' || key === 'ArrowLeft') {
+      play.playing = false;
+      playSeek(play.index + (key === 'ArrowRight' ? many : -many));
+    } else if (key === 'ArrowUp' || key === 'ArrowDown') {
+      // the first frame of the next test, or of the one before
+      const starts = play.tests.filter(function (test) { return test.is_test && test.first >= 0; })
+                               .map(function (test) { return test.first; });
+      let to = -1;
+      if (key === 'ArrowUp') { for (const first of starts) if (first > play.index) { to = first; break; } }
+      else { for (const first of starts) if (first < play.index) to = first; }
+      if (to >= 0) playSeek(to);
+    } else if (key === 'Home' || key === 'End') {
+      playSeek(key === 'Home' ? 0 : play.n - 1);
+    } else if (key === '[' || key === ']') {
+      const now = SPEEDS.indexOf(play.speed), to = Math.max(0, Math.min(SPEEDS.length - 1, now + (key === ']' ? 1 : -1)));
+      play.speed = SPEEDS[to];
+      speedBox.value = String(play.speed);
+    } else {
+      return;
+    }
+    event.preventDefault();
+  });
 
   function connect() {
     const scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
@@ -1015,7 +1231,7 @@
     if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
   }
   document.body.addEventListener('click', function (event) {
-    if (event.target === fullButton) return;
+    if (event.target === fullButton || playBox.contains(event.target)) return;
     // A tap of a finger on a page that is not in full screen puts it there,
     // also while an experiment runs: a browser lets a page fill the screen
     // only when it is touched, so this is also how the computer does it
