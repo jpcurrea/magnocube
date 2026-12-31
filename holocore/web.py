@@ -196,6 +196,15 @@ skew_angle = 45
 crease_depth = 0.3
 crease_width = 0.013
 crease_at = 0.5
+# Which of red, green and blue this screen uses, as letters: channels
+# for the stimulus (with its background, and the gray between
+# experiments), patch_channels for the patch of the photodiode. gb
+# leaves red dark, b is blue alone. Any screen can have these 2 lines.
+# Without them a screen with viewports uses what its viewport config
+# file says under [screen] (channels and ref_channels, as the window of
+# the rig reads them), and otherwise all three.
+# channels = rgb
+# patch_channels = rgb
 
 # Or one flat screen, given by its size and its place.
 # pan, tilt and dutch are those of a viewport in the viewport config
@@ -218,6 +227,35 @@ scale_x = 1
 
 
 # ------------------------------------------------------------- settings
+# which of red, green and blue a screen uses, when its section says
+# nothing: channels for the stimulus (with its background and the gray
+# between experiments), patch_channels for the patch of the photodiode
+COLOR_DEFAULTS = {'channels': 'rgb', 'patch_channels': 'rgb'}
+
+
+def as_channels(text, what='channels'):
+    """Which of red, green and blue are used, from what a settings
+    file says: the letters r, g and b in any order, with or without
+    spaces or commas, as in  gb  or  g, b . Gives them as 'rgb',
+    'gb', 'b'... (the same as as_channels of holocore.windows)."""
+    letters = ''.join(str(text).lower().replace(',', ' ').split())
+    if not letters or any(letter not in 'rgb' for letter in letters):
+        raise ValueError(f"{what} is one or more of the letters r, g and b (as in gb), and not {text!r}")
+    return ''.join(letter for letter in 'rgb' if letter in letters)
+
+
+def check_colors(colors, where='the colours of a screen'):
+    """channels and patch_channels of a screen, checked: both, as
+    'rgb', 'gb'... What is not given is 'rgb'."""
+    unknown = sorted(key for key in colors if key not in COLOR_DEFAULTS)
+    if unknown:
+        raise ValueError(f"{where}: there is no {', '.join(unknown)}, only {', '.join(COLOR_DEFAULTS)}")
+    out = dict(COLOR_DEFAULTS)
+    for key, val in colors.items():
+        out[key] = as_channels(val, f"{where}: {key}")
+    return out
+
+
 # what a screen has for its own brightness, when its section says nothing
 SHADE_DEFAULTS = {'skew_power': 0., 'skew_angle': 45., 'crease_depth': 0., 'crease_width': .01, 'crease_at': .5}
 
@@ -318,6 +356,7 @@ def read_settings(fn):
             given = dict(parser[section])
             shade = check_shade({key: given.pop(key) for key in SHADE_DEFAULTS if key in given},
                                 f"{fn}: [{section}]")
+            colors = {key: given.pop(key) for key in COLOR_DEFAULTS if key in given}
             if given.get('viewports', '').strip():
                 # the views of a viewport config file
                 others = sorted(key for key in given if key != 'viewports')
@@ -325,7 +364,11 @@ def read_settings(fn):
                     raise ValueError(f"{fn}: [{section}] takes its views from a file, so it cannot also have "
                                      f"{', '.join(others)}")
                 layout_fn = find_file(given['viewports'].strip(), folder)
-                out['screens'][name] = {'viewports': layout_fn, 'layout': read_layout(layout_fn), 'shade': shade}
+                layout = read_layout(layout_fn)
+                # what the layout says about its colours holds, unless this section says otherwise
+                colors = {**layout['colors'], **colors}
+                out['screens'][name] = {'viewports': layout_fn, 'layout': layout, 'shade': shade,
+                                        'colors': check_colors(colors, f"{fn}: [{section}]")}
                 continue
             vals = dict(default_screen)
             vals.update(given)
@@ -333,12 +376,15 @@ def read_settings(fn):
             unknown = sorted(key for key in vals if key not in default_screen)
             if unknown:
                 raise ValueError(f"{fn}: [{section}] has {', '.join(unknown)}, and a screen has "
-                                 f"{', '.join(default_screen)} or viewports, and {', '.join(SHADE_DEFAULTS)}")
+                                 f"{', '.join(default_screen)} or viewports, and "
+                                 f"{', '.join(list(SHADE_DEFAULTS) + list(COLOR_DEFAULTS))}")
             out['screens'][name] = {key: float(val) for key, val in vals.items()}
             out['screens'][name]['shade'] = shade
+            out['screens'][name]['colors'] = check_colors(colors, f"{fn}: [{section}]")
     if not out['screens']:
         out['screens']['front'] = {key: float(val) for key, val in default_screen.items()}
         out['screens']['front']['shade'] = dict(SHADE_DEFAULTS)
+        out['screens']['front']['colors'] = dict(COLOR_DEFAULTS)
     return out
 
 
@@ -393,6 +439,13 @@ def read_layout(fn):
     background = ast.literal_eval(parser.get('screen', 'bg_color', fallback='[0., 0., 0., 1.]'))
     out = {'width': width, 'height': height, 'bg_color': [float(val) for val in background],
            'views': [], 'lights': [], 'skipped': []}
+    # the colours that the window of the rig uses with this file: channels
+    # for the stimulus and ref_channels for the reference lights, which
+    # are the patch of a page
+    out['colors'] = {}
+    for key, mine in (('channels', 'channels'), ('ref_channels', 'patch_channels')):
+        if parser.has_option('screen', key):
+            out['colors'][mine] = as_channels(parser.get('screen', key), f"{fn}: {key}")
     for name in parser.sections():
         if name == 'screen':
             continue
@@ -1433,6 +1486,7 @@ class Hub():
                          'display': self.settings['display'],
                          'patch': screen_patch(screens[screen], self.settings['patch']),
                          'shade': screen_shade(screens[screen]),
+                         'colors': screens[screen].get('colors', COLOR_DEFAULTS),
                          'views': [view['name'] for view in screen_views(screens[screen])],
                          'rate': self.rate, 'codes': {'sample': SAMPLE, 'frames': FRAMES}})
             if self.scene_msg is not None:
@@ -1781,6 +1835,48 @@ class Hub():
                 print(f"              to keep it, these lines go under [screen {name}] of the settings file:")
                 for key in SHADE_DEFAULTS:
                     print(f"              {key} = {new[name][key]:g}")
+        return True
+
+    def set_colors(self, changes):
+        """Change which of red, green and blue the screens use that
+        pages are on now (the first screen with no page), and show it
+        on those pages and their previews at once. Not while an
+        experiment runs: a run has one setting, which its data file
+        keeps.
+
+        Parameters
+        ----------
+        changes : dict
+            channels (the stimulus) and patch_channels (the patch of
+            the photodiode), either or both, as 'rgb', 'gb'... An
+            empty one changes nothing and only says what is set.
+
+        Returns
+        -------
+        done : bool
+            False if an experiment is running, so nothing was changed.
+        """
+        with self.lock:
+            if self.scene_msg is not None:
+                print("web         - an experiment is running: the colours of a screen are set between experiments")
+                return False
+            screens = self.settings['screens']
+            names = [name for name in screens if any(client.screen == name for client in self.clients)]
+            if not names:
+                names = [next(iter(screens))]
+            new = {name: check_colors({**screens[name].get('colors', COLOR_DEFAULTS), **changes}) for name in names}
+            for name in names:
+                screens[name]['colors'] = new[name]
+            for client in self.clients + self.viewers:
+                if client.screen in new:
+                    client.send({'type': 'colors', 'colors': new[client.screen]})
+        for name in names:
+            print(f"web         - colours of screen {name}: the stimulus in {new[name]['channels']}, "
+                  f"the patch in {new[name]['patch_channels']}")
+            if changes:
+                print(f"              to keep it, these lines go under [screen {name}] of the settings file:")
+                for key in COLOR_DEFAULTS:
+                    print(f"              {key} = {new[name][key]}")
         return True
 
     def flash(self):
@@ -2365,6 +2461,9 @@ def main(argv=None):
               f"{'' if not num else f'   add ?screen={name} to the address'}")
         if shade_words(screen['shade']) != 'none':
             print(f"              its brightness is made even: {shade_words(screen['shade'])}")
+        if screen['colors'] != COLOR_DEFAULTS:
+            print(f"              its colours: the stimulus in {screen['colors']['channels']}, "
+                  f"the patch in {screen['colors']['patch_channels']}")
     for num, show in enumerate(shows):
         using = ', '.join(name for name, val in show.devices.items() if val)
         print(f"{num + 1}           - {show.name}: {len(show.tests)} test{'s' * (len(show.tests) != 1)}"
@@ -2380,6 +2479,8 @@ def main(argv=None):
             print("type the number of an experiment to run it, a to abort, f to flash the patch, q to quit")
             print("to make the brightness of the screen even: s POWER [ANGLE] for its slant, "
                   "c DEPTH [WIDTH [AT]] for the crease (s or c alone says what is set)")
+            print("which of red, green and blue the screen uses: ch STIMULUS [PATCH], as in  ch gb  or  "
+                  "ch b rgb  (ch alone says what is set)")
             print("p opens the preview in the browser of this computer, full puts the page of a phone on the "
                   "USB cable in full screen")
             runner = None
@@ -2393,6 +2494,15 @@ def main(argv=None):
                         if len(parts) - 1 > len(keys):
                             raise ValueError(f"{parts[0]} takes {len(keys)} numbers at most: {', '.join(keys)}")
                         hub.set_shade({key: float(val) for key, val in zip(keys, parts[1:])})
+                    except ValueError as err:
+                        print(f"web         - {err}")
+                    continue
+                if parts and parts[0] in ('ch', 'channels'):
+                    try:
+                        if len(parts) > 3:
+                            raise ValueError("ch takes two things at most: the colours of the stimulus and "
+                                             "those of the patch, as in  ch gb rgb")
+                        hub.set_colors(dict(zip(('channels', 'patch_channels'), parts[1:])))
                     except ValueError as err:
                         print(f"web         - {err}")
                     continue

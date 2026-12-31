@@ -53,6 +53,17 @@ void main()
 """
 
 
+def as_channels(text, what='channels'):
+    """Which of red, green and blue are used, from what a config file
+    says: the letters r, g and b in any order, with or without spaces
+    or commas, as in  gb  or  g, b . Gives them as 'rgb', 'gb', 'b'..."""
+    letters = str(text).lower().replace(',', ' ').split()
+    letters = ''.join(letters)
+    if not letters or any(letter not in 'rgb' for letter in letters):
+        raise ValueError(f"{what} is one or more of the letters r, g and b (as in gb), and not {text!r}")
+    return ''.join(letter for letter in 'rgb' if letter in letters)
+
+
 class Viewport:
     """A class for a single window configuration information.
 
@@ -433,6 +444,10 @@ class Holocube_Window(pyglet.window.Window):
         self._off_fbo, self._off_buffers, self._off_shape = None, None, None
 
         self.bg_color = [0., 0., 0., 1.]
+        # which of red, green and blue the stimulus is drawn in, and which
+        # the reference lights (channels and ref_channels of the config file)
+        self.channels = 'rgb'
+        self.ref_channels = 'rgb'
 
         self.fps_display = pyglet.window.FPSDisplay(self)
 
@@ -561,6 +576,12 @@ class Holocube_Window(pyglet.window.Window):
         self.screen_number = config.getint('screen', 'screen_number', fallback=0)
         self.w = config.getint('screen', 'w_size', fallback=640)
         self.h = config.getint('screen', 'h_size', fallback=320)
+        # which of red, green and blue are used: by the stimulus (with its
+        # background), and by the reference lights. Without these lines, all
+        self.channels = as_channels(config.get('screen', 'channels', fallback='rgb'),
+                                    f"{filename}: channels")
+        self.ref_channels = as_channels(config.get('screen', 'ref_channels', fallback='rgb'),
+                                        f"{filename}: ref_channels")
         # remove the screen section if it's there
         if 'screen' in config.sections():
             screen = config.pop('screen')
@@ -598,6 +619,8 @@ class Holocube_Window(pyglet.window.Window):
         config['screen']['screen_number'] = str(self.screen_number)
         config['screen']['w_size'] = str(self.w)
         config['screen']['h_size'] = str(self.h)
+        config['screen']['channels'] = self.channels
+        config['screen']['ref_channels'] = self.ref_channels
         for viewport in self.viewports:
             config.add_section(viewport.name)
             config[viewport.name]['left'] = str(viewport.coords[0])
@@ -1355,6 +1378,8 @@ class Holocube_Window(pyglet.window.Window):
     def draw_viewports(self):
         """Clear the whole area and draw each viewport, into the window
         or into whatever buffer is bound."""
+        # all of it black first, in every colour
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE)
         self.clear()
 
         glClearColor(0.0, 0.0, 0.0, 1.0)
@@ -1363,6 +1388,17 @@ class Holocube_Window(pyglet.window.Window):
 
         for viewport in self.viewports:
             glViewport(*viewport.coords)
+            # only the colours that the config file names are written:
+            # those of the reference lights, or those of the stimulus
+            used = self.ref_channels if viewport.ref_vl is not None else self.channels
+            if viewport.ref_vl is not None and self.ref_channels != 'rgb':
+                # a light can lie on top of a viewport of the stimulus, as on
+                # the phone: what that drew there goes first, in every colour
+                glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE)
+                glScissor(*viewport.coords)
+                glClearColor(0.0, 0.0, 0.0, 1.0)
+                glClear(GL_COLOR_BUFFER_BIT)
+            glColorMask('r' in used, 'g' in used, 'b' in used, GL_TRUE)
             if viewport.ref_vl is not None:
                 # the reference lights
                 glScissor(*viewport.coords)
@@ -1383,6 +1419,7 @@ class Holocube_Window(pyglet.window.Window):
 
             # draw the viewport
             self.batch.draw()
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE)
 
 
 if __name__ == '__main__':

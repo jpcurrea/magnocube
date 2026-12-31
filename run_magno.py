@@ -247,6 +247,10 @@ if not args.no_record:
     settings['settings_file'] = settings_fn is not None
     hc.recorder.add_config('run', settings)
     hc.recorder.add_config('tracking', hc.camera.config_fn)
+    # which of red, green and blue the window uses (channels and
+    # ref_channels of the viewport config file)
+    hc.recorder.add_config('display', lambda: {'channels': hc.window.channels,
+                                               'ref_channels': hc.window.ref_channels})
     # exposure, frame rate, gain and gamma of the camera, if it has them
     hc.recorder.add_config('camera', lambda: hc.camera.settings.values())
     if args.replay:

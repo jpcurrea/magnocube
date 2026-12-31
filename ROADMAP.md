@@ -174,6 +174,14 @@ text of the settings file that it writes (`web.config`), and one in
   preview inside the window of `run_gui.py`, and a preview that shows the
   frames the phone really drew (the page reports them every 12 frames, so
   it would lag by about 0.1 s).
+- [ ] **Which colours a screen uses** (built on 2026-12-31): `channels`
+  and `ref_channels` under `[screen]` of a viewport config file for the
+  window of the rig; `channels` and `patch_channels` under a `[screen ...]`
+  of `web.config`, or `ch` at the prompt, for the page. Stored with every
+  run. To do: look at it on the projector and on the phone. Not built: a
+  choice for one experiment or one stimulus (a description still says its
+  colours as gray values), and an entry in the display menu of
+  `run_gui.py`.
 - [ ] **The brightness of the phone screen** (built on 2026-12-30, after
   the fold looked lighter and the slanted parts dimmer): the page can dim
   a band along the crease and even out the falloff with the slant ("The

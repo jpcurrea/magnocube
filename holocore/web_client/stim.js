@@ -73,6 +73,10 @@
   // holocore/web.py), and whether this device could not do them
   state.shade = null;
   state.shadeFailed = false;
+  // which of red, green and blue this screen uses: channels for the stimulus
+  // (with its background and the gray between experiments), patch_channels
+  // for the patch of the photodiode
+  state.colors = {channels: 'rgb', patch_channels: 'rgb'};
   // the width and the height of the screen, in any unit: a preview keeps that shape
   state.shape = null;
   if (preview) document.body.style.background = '#222';
@@ -142,6 +146,19 @@
     precision + 'uniform vec4 u_color; void main() { gl_FragColor = u_color; }',
     ['a_pos', 'u_color']);
   const patchBuffer = gl.createBuffer();
+
+  // only these of red, green and blue are written from here on
+  function useColors(letters) {
+    gl.colorMask(letters.indexOf('r') >= 0, letters.indexOf('g') >= 0, letters.indexOf('b') >= 0, true);
+  }
+  // all of what is drawn into, black in every colour: what follows then
+  // lights only the colours of the stimulus
+  function startColors() {
+    useColors('rgb');
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    useColors(state.colors.channels);
+  }
 
   // ---- the brightness of the screen itself, made even.
   // With a correction set, a frame is drawn into a picture of the size of
@@ -233,6 +250,7 @@
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);
+    startColors();
     gl.useProgram(shader.id);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, shadeTarget.texture);
@@ -425,8 +443,16 @@
     gl.enableVertexAttribArray(flat.a_pos);
     gl.vertexAttribPointer(flat.a_pos, 2, gl.FLOAT, false, 0, 0);
     const value = lit === true ? 1 : Number(lit) || 0;
+    // black in every colour where the patch is, and then its light in its own
+    useColors('rgb');
+    if (state.colors.patch_channels !== 'rgb') {
+      gl.uniform4f(flat.u_color, 0, 0, 0, 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      useColors(state.colors.patch_channels);
+    }
     gl.uniform4f(flat.u_color, value, value, value, 1);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    useColors('rgb');
   }
 
   function frame(stamp) {
@@ -454,6 +480,7 @@
       // gray is what to look at while the numbers for it are found
       const evened = shadeBegin();
       gl.disable(gl.SCISSOR_TEST);
+      startColors();
       gl.clearColor(0.5, 0.5, 0.5, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (evened) shadeEnd();
@@ -495,6 +522,7 @@
     // drawn into a picture first. The patch is drawn after it, as it is
     const shaded = shadeBegin();
     gl.disable(gl.SCISSOR_TEST);
+    startColors();
     gl.clearColor(bg[0], bg[1], bg[2], 1);
     gl.clearDepth(1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -682,6 +710,8 @@
       (state.shadeFailed ? 'this device cannot make the brightness of the screen even\n' :
        shadeOn() ? 'brightness made even: slant power ' + state.shade.skew.power + ', crease ' +
                    state.shade.crease.depth + '\n' : '') +
+      (state.colors.channels + state.colors.patch_channels !== 'rgbrgb' ?
+       'colours   the stimulus in ' + state.colors.channels + ', the patch in ' + state.colors.patch_channels + '\n' : '') +
       (state.scene ? state.scene.name + (state.test ? ', ' + state.test.label : '') : 'nothing is running') + '\n' +
       (preview ? 'what the screen is told to show, by the clock. Click to hide this' :
        (touches && !document.fullscreenElement && !state.fullGone ? 'tap for full screen' : 'tap to hide this') +
@@ -722,6 +752,8 @@
       visible: document.visibilityState === 'visible',
       // whether the brightness of the screen is made even on this page
       shade: state.shadeFailed ? 'failed' : (shadeOn() ? 'on' : 'off'),
+      // the colours that it uses, as it was told
+      channels: state.colors.channels, patch_channels: state.colors.patch_channels,
       full_screen: !!document.fullscreenElement}));
   }
 
@@ -735,6 +767,7 @@
       state.display = msg.display;
       state.patch = msg.patch;
       state.shade = msg.shade || null;
+      if (msg.colors) state.colors = msg.colors;
       state.shape = msg.shape || null;
       state.codes = msg.codes;
     } else if (msg.type === 'scene') {
@@ -761,6 +794,11 @@
     } else if (msg.type === 'shade') {
       // new numbers for the brightness of the screen, between experiments
       state.shade = msg.shade;
+      info();
+      showStatus();
+    } else if (msg.type === 'colors') {
+      // other colours for this screen, between experiments
+      state.colors = msg.colors;
       info();
       showStatus();
     } else if (msg.type === 'flash') {

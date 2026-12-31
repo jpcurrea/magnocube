@@ -2344,7 +2344,10 @@ class Experiment():
                     starts.append([tracker.add_exp_attr, f"{item.name}_vals", np.asarray(item.kept)])
             # which devices it ran with, and the frame rate of the display
             starts += [[tracker.add_exp_attr, 'devices', json.dumps(dev, sort_keys=True)],
-                       [tracker.add_exp_attr, 'display_freq', float(hc.scheduler.freq)]]
+                       [tracker.add_exp_attr, 'display_freq', float(hc.scheduler.freq)],
+                       # which of red, green and blue the window uses, as it is when the experiment starts
+                       [tracker.add_exp_attr, 'channels', lambda: str(getattr(window, 'channels', 'rgb'))],
+                       [tracker.add_exp_attr, 'ref_channels', lambda: str(getattr(window, 'ref_channels', 'rgb'))]]
             for key, value in self.kept.items():
                 starts.append([tracker.add_exp_attr, key, value])
             starts.append([tracker.add_exp_attr, 'start_exp', time.time])

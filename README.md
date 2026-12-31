@@ -522,6 +522,24 @@ screen 0), the stimulus is drawn in an ordinary window, and a line that begins
 with WARNING says so. The window has the size in the file, or more where a
 viewport would otherwise lie outside it. The file is not changed.
 
+**Which colours the window uses.** Two lines under `[screen]` of a viewport
+config file say which of red, green and blue are lit, as letters:
+
+```
+[screen]
+channels = gb
+ref_channels = b
+```
+
+`channels` is for the stimulus with its background, and `ref_channels` for
+the reference lights (what the photodiode reads). `gb` leaves red dark, `b`
+is blue alone. Without these lines all three are used, as before. A colour
+that is left out stays at 0 everywhere, whatever a stimulus is made of; the
+ones that are kept show the values they had, so a contrast stays what it
+was. The data file of a run has both as `channels` and `ref_channels`, the
+ledger of the runs has them under `display`, and the viewport file itself
+is kept with the run like the other settings.
+
 `python run_magno.py --help` lists the other options: the config file of the
 DAQ, the port of the multiplexer, the folder of experiments, and the frame
 rate. Without them the DAQ and the multiplexer are dummies that do nothing.
@@ -2267,6 +2285,33 @@ What to know before trusting it:
 - Checked in a browser on this computer against the numbers that the
   formulas give, pixel by pixel. On the phone it was judged by looking,
   on 2026-12-30; nothing was measured.
+
+#### The colours of the screen
+
+Which of red, green and blue a screen uses is set like its brightness: two
+lines under its `[screen ...]` in the settings file, or `ch` at the prompt.
+
+```
+channels = gb
+patch_channels = b
+```
+
+`channels` is for the stimulus, its background and the gray between
+experiments; `patch_channels` for the patch of the photodiode. They are
+letters: `gb` leaves red dark, `b` is blue alone. At the prompt,
+`ch gb` sets the first, `ch gb b` both, and `ch` alone says what is set.
+The page and its preview change at once, and the program prints the two
+lines to put into the settings file to keep it. It is refused while an
+experiment runs: a run has one setting, and its data file keeps it (in
+`settings`, and for each page in `screen_settings` and `info`).
+
+A screen that takes its views from a viewport config file, and has no such
+lines of its own, uses `channels` and `ref_channels` of that file. So one
+file can say it for the window of the rig and for the page.
+
+Checked in a browser on this computer (no red anywhere in the picture, the
+other two unchanged, the patch in its own colour) and in the window of
+`run_magno.py`. Not looked at on the phone or the projector.
 
 #### What a description can hold
 
