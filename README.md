@@ -585,6 +585,8 @@ try things without the projector. The window has
   the tracking settings: how many headings, the mean, the vector strength `r`
   and the standard deviation
 - the plots of the heading
+- what the fly sees of the stimulus, in a panel at the side, when it is
+  chosen in the display menu (see "What the fly sees" below)
 - what the stimulus program prints, in the console at the bottom
 - a small button for each experiment. The keys do the same, with this window
   in front: `1` to `9` start an experiment, backspace aborts it, and escape
@@ -607,6 +609,7 @@ is chosen now:
 | `wrap` | `True`, `False` | angles from 0 to 360, or unwrapped |
 | `histogram` | `True`, `False` | the ring histogram of the heading around the fly |
 | `histogram_bins` | a number, 100 at first | how many wedges the ring has. The menu offers 24 to 360, and a script can set any number |
+| `fly_eye` | `'off'`, `'map'`, `'fisheye'` | what the fly sees of the stimulus, in a panel at the side |
 | `surround_turns`, `surround_mirror` | 0 to 3, `True` or `False` | turn or mirror the surround, if the camera is mounted another way |
 
 The window remembers them in `holocube_gui.json`, in the folder you start
@@ -619,6 +622,50 @@ exp_starts = [[lambda: hc.gui.set(traces='vertical')],   # when the experiment s
 ```
 Without the window, `hc.gui.set` does nothing, so a script that uses it still
 runs under `run_magno.py`.
+
+**What the fly sees.** `what the fly sees` in the display menu opens a panel
+at the right of the window with the stimulus as it is from where the fly is,
+turned to where the fly faces. It is made for every frame from the same small
+pictures of the viewports as the surround, and from the heading that the
+camera measured. So in closed loop a picture that stays in the room slides
+through the panel as the fly turns, and a stimulus that turns with the fly
+stays put in it. The panel can be dragged out of the window by its title, and
+it works the same when a recording is played back.
+
+- `map` is all directions at once in an oval, twice as wide as high (the
+  Hammer projection, which keeps areas): straight ahead is in the middle,
+  the horizon is the long axis, and straight back is at both ends. The fly's
+  right is on the right.
+- `fisheye` is a disc with straight ahead in the middle. How far a point is
+  from the middle is how far that direction is from straight ahead, so the
+  rim is straight back.
+- Black is where neither eye looks, and the dark gray is where an eye looks
+  and no viewport shows anything. Between the two red lines both eyes see.
+  The green line is where the right eye stops seeing behind the fly, and the
+  blue line where the left eye does. The faint grid is every 30 degrees.
+
+Where the eyes look is a handful of angles, `FIELD` at the top of
+`holocore/eyes.py`. They were read off two renderings of the ommatidia of a
+fly with their viewing directions: 322 degrees around the horizon are seen
+(the 38 behind the fly are not: 15 to the left of straight back and 23 to the
+right), 36 degrees in front by both eyes (17 to the left and 18.8 to the
+right of straight ahead), and that zone of both eyes reaches from 75 degrees
+below the horizon to 87 above it. Two things in it are guesses, marked
+`PLACEHOLDER(user)`: how the zones narrow above and below the horizon (like a
+cosine here), and how far up and down the blind zone reaches (60 degrees
+here). The viewing directions of the ommatidia themselves would give the real
+outlines.
+
+What it is not: it takes the fly to be upright in the middle of the
+viewports and only to turn, as on the tether. It shows which part of the
+stimulus falls where in the field of view, and not what the eye makes of it:
+there is no blur and no sampling by the ommatidia in it. It is as sharp as
+the small pictures of the viewports (192 pixels each) and a table in steps of
+a quarter of a degree. Where the fly faces among the viewports is taken from
+how the surround is lined up with the video (`surround_turns` and
+`surround_mirror`): the fly faces what the surround shows on the side of the
+video that its head points to. If the surround is lined up wrongly, so is
+this.
 
 **The settings of the camera** are in the `camera` menu, next to `display`:
 exposure, frame rate, gain, gamma and black level, each with its automatic
@@ -884,7 +931,9 @@ opens the same window on a recording in place of the rig. It shows the video
 frame by frame, each with the heading that was measured in it and with the
 stimulus that the heading led to, drawn again around the fly. Nothing is
 written to the recording, and no camera, projector or DAQ is needed, so this
-works on any computer that has the data folder.
+works on any computer that has the data folder. With `what the fly sees` of
+the display menu, the panel at the side shows that stimulus from where the
+fly was, frame by frame.
 
 - The bar under the video is the whole recording, with a block for each
   test in the order they ran, and a red mark where a run was aborted. Click
@@ -2170,6 +2219,22 @@ It is a drawing of the same commands, not a picture of the phone:
   are there for the eye of the fly at its place;
 - the fly sees the two halves at a right angle, and the preview lays them
   flat.
+
+**What the fly sees.** `v` in the preview goes from that picture of the
+screen to what the fly sees of it as a map of all directions, then to the
+same as a fisheye, and back. `p fly` at the prompt of the program opens a
+preview that starts with the map (`p fisheye` with the fisheye;
+`?preview&view=map` in the address does the same). The screen is drawn first
+as the phone draws it, and each direction from the fly then shows the point
+of the screen that lies that way, by the place of each half that the layout
+gives. The two pictures, their colours and their lines are those of the rig
+window (see "What the fly sees" under "One window for the video, the
+stimulus and the experiments"), and so are their limits. With a camera, the
+view turns with the heading of the fly; without one, the fly faces the
+middle of the screen. The angles of the eyes are under `[eyes]` in
+`web.config`, with the same values at first as `FIELD` in
+`holocore/eyes.py`. The patch for the photodiode is in the picture where it
+is on the screen.
 
 **Full screen.** A browser lets a page fill the screen only when someone
 touches the page. So a tap anywhere on the page of the phone now does it

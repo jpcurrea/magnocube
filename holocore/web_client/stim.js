@@ -77,6 +77,16 @@
   // (with its background and the gray between experiments), patch_channels
   // for the patch of the photodiode
   state.colors = {channels: 'rgb', patch_channels: 'rgb'};
+  // a preview shows the picture of the screen ('screen'), or what the fly
+  // sees of it: as a map of all directions ('map') or as a fisheye ('fisheye').
+  // v goes from one to the next, and ?preview&view=map starts with one
+  state.look = !preview ? 'screen' : ({map: 'map', fly: 'map', fisheye: 'fisheye'}[query.get('view')] || 'screen');
+  state.eye = null;          // where each view looks and the field of the eyes, from the computer
+  state.eyeFailed = false;
+  state.eyeHeading = 0;
+  // the size of what is drawn into: the page, or the picture of the screen
+  // that eyeBegin makes
+  const size = {w: 1, h: 1};
   // the width and the height of the screen, in any unit: a preview keeps that shape
   state.shape = null;
   if (preview) document.body.style.background = '#222';
@@ -284,7 +294,13 @@
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
-    if (preview && state.shape) {
+    if (preview && state.look !== 'screen') {
+      // what the fly sees has the whole window
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+      canvas.style.left = '0px';
+      canvas.style.top = '0px';
+    } else if (preview && state.shape) {
       // as large as the window lets it be in the shape of the screen, in its middle
       const fit = Math.min(window.innerWidth / state.shape[0], window.innerHeight / state.shape[1]);
       const wide = Math.max(Math.floor(state.shape[0] * fit), 1), high = Math.max(Math.floor(state.shape[1] * fit), 1);
@@ -295,6 +311,139 @@
     }
     const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  }
+
+  // ---- what the fly sees of the screen (a preview only).
+  // The frame is drawn into a picture, as the screen shows it, and this
+  // program puts it on the page as seen from where the fly is: each pixel
+  // of the page stands for a direction (a fisheye with straight ahead in
+  // its middle and straight back at its rim, or a map of all directions
+  // that keeps areas), the direction is turned by the heading of the fly,
+  // and the view that shows it gives the colour. Dark blue-gray is where no
+  // view shows anything, black where neither eye looks. The lines: a grid
+  // every 30 degrees, in red the zone that both eyes see, in green and blue
+  // where the right and the left eye stop seeing behind the fly. The same
+  // numbers as holocore/eyes.py, which says where they are from.
+  const eye = program(
+    'attribute vec2 a_pos; varying vec2 v_uv;\n' +
+    'void main() { gl_Position = vec4(a_pos, 0.0, 1.0); v_uv = 0.5 * a_pos + 0.5; }',
+    precision + 'varying vec2 v_uv; uniform sampler2D u_tex; uniform vec2 u_scale; uniform float u_map;\n' +
+    'uniform vec2 u_turn; uniform float u_deg; uniform int u_count; uniform mat4 u_mats[8]; uniform vec4 u_rects[8];\n' +
+    'uniform vec4 u_bino; uniform vec4 u_blind;\n' +
+    'const float PI = 3.14159265;\n' +
+    'float taper(float e, vec2 lim) { float l = e >= 0.0 ? lim.x : lim.y;\n' +
+    '  return (l <= 0.0 || abs(e) >= l) ? 0.0 : cos(0.5 * PI * e / l); }\n' +
+    'float wrapped(float a, float s) { return abs(mod(a + 0.5 * s, s) - 0.5 * s); }\n' +
+    'void main() { vec2 p = (v_uv - 0.5) * u_scale; vec3 d;\n' +
+    '  if (u_map < 0.5) { float r = length(p);\n' +
+    '    if (r > 1.0) { gl_FragColor = vec4(0.13, 0.13, 0.13, 1.0); return; }\n' +
+    '    float th = r * PI; float s = sin(th);\n' +
+    '    d = r > 0.00001 ? vec3(s * p.x / r, s * p.y / r, -cos(th)) : vec3(0.0, 0.0, -1.0);\n' +
+    '  } else { vec2 q = p * 2.8284271; float k = 1.0 - q.x * q.x / 16.0 - q.y * q.y / 4.0;\n' +
+    '    if (k < 0.5) { gl_FragColor = vec4(0.13, 0.13, 0.13, 1.0); return; }\n' +
+    '    float z = sqrt(k); float lon = 2.0 * atan(z * q.x, 2.0 * (2.0 * k - 1.0));\n' +
+    '    float lat = asin(clamp(z * q.y, -1.0, 1.0));\n' +
+    '    d = vec3(cos(lat) * sin(lon), sin(lat), -cos(lat) * cos(lon)); }\n' +
+    '  float az = degrees(atan(d.x, -d.z)); float el = degrees(asin(clamp(d.y, -1.0, 1.0)));\n' +
+    '  float c = cos(radians(el)); float tb = taper(el, u_bino.zw); float tg = taper(el, u_blind.zw);\n' +
+    '  float nasalR = u_bino.x * tb; float nasalL = u_bino.y * tb;\n' +
+    '  float backR = 180.0 - u_blind.y * tg; float backL = 180.0 - u_blind.x * tg;\n' +
+    '  bool right = az >= -nasalR && az <= backR; bool left = az <= nasalL && az >= -backL;\n' +
+    '  vec3 col = vec3(0.0);\n' +
+    '  if (right || left) { col = vec3(0.07, 0.08, 0.10);\n' +
+    '    vec3 w = vec3(u_turn.x * d.x + u_turn.y * d.z, d.y, -u_turn.y * d.x + u_turn.x * d.z);\n' +
+    '    for (int i = 0; i < 8; i++) { if (i >= u_count) break;\n' +
+    '      vec4 clip = u_mats[i] * vec4(w, 1.0);\n' +
+    '      if (clip.w > 0.0 && abs(clip.x) <= clip.w && abs(clip.y) <= clip.w) {\n' +
+    '        col = texture2D(u_tex, u_rects[i].xy + (clip.xy / clip.w * 0.5 + 0.5) * u_rects[i].zw).rgb; break; } } }\n' +
+    // a fisheye draws a degree along a circle around straight ahead longer the
+    // farther back it is: lines are made thinner by that much (thinning in eyes.py)
+    '  float lw = 1.2 * u_deg; float fe = 1.0; float fa = 1.0;\n' +
+    '  if (u_map < 0.5) { float ah = c * cos(radians(az)); float off = sqrt(max(1.0 - ah * ah, 0.00000001));\n' +
+    '    float an = acos(clamp(ah, -1.0, 1.0)); float sq = an > 0.0001 ? off / an : 1.0; sq = sq * sq;\n' +
+    '    float aw = sin(radians(el)) * cos(radians(az)) / off; aw = min(aw * aw, 1.0);\n' +
+    '    fe = sqrt(aw + (1.0 - aw) * sq); fa = sqrt(1.0 - aw + aw * sq); }\n' +
+    '  if (wrapped(el, 30.0) < 0.5 * lw * fe || (abs(el) < 80.0 && wrapped(az, 30.0) * c < 0.5 * lw * fa)) col = mix(col, vec3(1.0), 0.16);\n' +
+    '  lw = lw * fa;\n' +
+    '  if (tb > 0.0 && (abs(az + nasalR) * c < lw || abs(az - nasalL) * c < lw)) col = vec3(0.769, 0.306, 0.322);\n' +
+    '  if (tg > 0.0 && abs(az - backR) * c < lw) col = vec3(0.333, 0.659, 0.408);\n' +
+    '  if (tg > 0.0 && abs(az + backL) * c < lw) col = vec3(0.298, 0.447, 0.690);\n' +
+    '  gl_FragColor = vec4(col, 1.0); }',
+    ['a_pos', 'u_tex', 'u_scale', 'u_map', 'u_turn', 'u_deg', 'u_count', 'u_mats[0]', 'u_rects[0]', 'u_bino', 'u_blind']);
+  let eyeTarget = null;
+
+  // a picture to draw into, of this size
+  function makeTarget(width, height, filter) {
+    const texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    const depth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_STENCIL, width, height);
+    const frame = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, depth);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return {frame: frame, texture: texture, depth: depth, width: width, height: height, ok: ok};
+  }
+
+  // The frame that follows is drawn into a picture of the screen, if the
+  // preview shows what the fly sees: true then, and eyeEnd puts it on the page
+  function eyeBegin() {
+    if (!preview || state.look === 'screen' || !state.eye || !state.eye.views.length || state.eyeFailed) return false;
+    // as the screen is shaped, 1024 high (2048 across at the most)
+    const shape = state.shape || [canvas.width, canvas.height];
+    const high = 1024, wide = Math.max(Math.min(Math.round(high * shape[0] / shape[1]), 2048), 16);
+    if (!eyeTarget || eyeTarget.width !== wide || eyeTarget.height !== high) {
+      eyeTarget = makeTarget(wide, high, gl.LINEAR);
+      if (!eyeTarget.ok) { state.eyeFailed = true; return false; }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, eyeTarget.frame);
+    return true;
+  }
+
+  function eyeEnd(heading) {
+    const views = state.eye.views.slice(0, 8), field = state.eye.field;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.SCISSOR_TEST);
+    useColors('rgb');
+    gl.useProgram(eye.id);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, eyeTarget.texture);
+    gl.uniform1i(eye.u_tex, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, shadeBuffer);
+    gl.enableVertexAttribArray(eye.a_pos);
+    gl.vertexAttribPointer(eye.a_pos, 2, gl.FLOAT, false, 0, 0);
+    // p of the program: 1 is the rim of the fisheye, and the end of the map,
+    // which is half as high. A little room is left around either
+    const across = canvas.width / Math.max(canvas.height, 1), map = state.look === 'map', room = 1.04;
+    const scale = map ? (across >= 2 ? [room * across, room] : [room * 2, room * 2 / across])
+                      : [2 * room * Math.max(across, 1), 2 * room * Math.max(1 / across, 1)];
+    gl.uniform2f(eye.u_scale, scale[0], scale[1]);
+    gl.uniform1f(eye.u_map, map ? 1 : 0);
+    gl.uniform2f(eye.u_turn, Math.cos(heading), Math.sin(heading));
+    gl.uniform1f(eye.u_deg, 180 * scale[0] / Math.max(canvas.width, 1));
+    gl.uniform1i(eye.u_count, views.length);
+    const mats = new Float32Array(16 * 8), rects = new Float32Array(4 * 8);
+    views.forEach(function (view, i) { mats.set(view.matrix, 16 * i); rects.set(view.rect, 4 * i); });
+    gl.uniformMatrix4fv(eye['u_mats[0]'], false, mats);
+    gl.uniform4fv(eye['u_rects[0]'], rects);
+    gl.uniform4f(eye.u_bino, field.binocular_left, field.binocular_right, field.binocular_up, field.binocular_down);
+    gl.uniform4f(eye.u_blind, field.blind_left, field.blind_right, field.blind_up, field.blind_down);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    state.eyeHeading = heading;
   }
 
   function bytes(text) {
@@ -419,8 +568,8 @@
   // the part of the canvas, in whole pixels, of a rectangle given in parts of
   // the page: left, bottom, width, height. Two that touch share an edge
   function pixels(rect) {
-    const x0 = Math.round(rect[0] * canvas.width), y0 = Math.round(rect[1] * canvas.height);
-    const x1 = Math.round((rect[0] + rect[2]) * canvas.width), y1 = Math.round((rect[1] + rect[3]) * canvas.height);
+    const x0 = Math.round(rect[0] * size.w), y0 = Math.round(rect[1] * size.h);
+    const x1 = Math.round((rect[0] + rect[2]) * size.w), y1 = Math.round((rect[1] + rect[3]) * size.h);
     return [x0, y0, Math.max(x1 - x0, 0), Math.max(y1 - y0, 0)];
   }
 
@@ -428,7 +577,7 @@
   function drawPatch(lit) {
     const corner = state.patch.corner;
     if (corner === 'off') return;
-    let high = 2 * state.patch.size, wide = high * canvas.height / canvas.width;
+    let high = 2 * state.patch.size, wide = high * size.h / size.w;
     let x0 = corner.endsWith('left') ? -1 : 1 - wide, y0 = corner.startsWith('bottom') ? -1 : 1 - high;
     if (state.patch.rect) {
       // where the reference light of the layout is
@@ -472,7 +621,11 @@
     state.frames += 1;
     const scene = state.scene, test = state.test;
     const now = stamp / 1000 + state.offset;       // the time of this frame on the clock of the computer
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    // a preview of what the fly sees draws the screen into a picture first
+    const eyed = eyeBegin();
+    size.w = eyed ? eyeTarget.width : canvas.width;
+    size.h = eyed ? eyeTarget.height : canvas.height;
+    gl.viewport(0, 0, size.w, size.h);
     if (!scene) {
       // nothing runs: gray, as the window of the rig is between experiments,
       // with the patch, so that a photodiode can be put on it and tried
@@ -487,6 +640,7 @@
       const shines = state.flashLeft > 0;
       if (shines) state.flashLeft -= 1;
       drawPatch(shines);
+      if (eyed) eyeEnd(0);
       if (state.frames % 30 === 0) showStatus();
       return;
     }
@@ -622,7 +776,7 @@
       }
     }
     gl.disable(gl.SCISSOR_TEST);
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.viewport(0, 0, size.w, size.h);
     if (shaded) shadeEnd();
     // the patch for the photodiode. In an experiment with a light of its own
     // it shows what the light of the test says: a level, or one for each frame
@@ -640,6 +794,8 @@
     }
     drawPatch(lit);
     row[5] = lit;
+    // the picture of the screen is done: as the fly sees it, turned by its heading
+    if (eyed) eyeEnd(isFinite(heading) ? heading : 0);
     // what this frame was, for the data file
     for (const stim of scene.stimuli) {
       const what = drawn[stim.name];
@@ -713,7 +869,13 @@
       (state.colors.channels + state.colors.patch_channels !== 'rgbrgb' ?
        'colours   the stimulus in ' + state.colors.channels + ', the patch in ' + state.colors.patch_channels + '\n' : '') +
       (state.scene ? state.scene.name + (state.test ? ', ' + state.test.label : '') : 'nothing is running') + '\n' +
-      (preview ? 'what the screen is told to show, by the clock. Click to hide this' :
+      (preview ? (state.eyeFailed ? 'this browser cannot draw what the fly sees\n' : '') +
+                 (state.look === 'screen' ? 'what the screen is told to show' :
+                  'what the fly sees of the screen, as a ' + (state.look === 'map' ? 'map of all directions' : 'fisheye') +
+                  ': straight ahead in the middle,\nstraight back at the ' + (state.look === 'map' ? 'two ends' : 'rim') +
+                  '. Black: no eye looks there. Dark: no screen there.\nred: both eyes see between these lines. ' +
+                  'green, blue: where the right and left eye stop') +
+                 ', by the clock.\nv: the screen, what the fly sees as a map, as a fisheye. Click to hide this' :
        (touches && !document.fullscreenElement && !state.fullGone ? 'tap for full screen' : 'tap to hide this') +
        '. It is hidden while an experiment runs');
   }
@@ -768,6 +930,7 @@
       state.patch = msg.patch;
       state.shade = msg.shade || null;
       if (msg.colors) state.colors = msg.colors;
+      state.eye = msg.eye || null;
       state.shape = msg.shape || null;
       state.codes = msg.codes;
     } else if (msg.type === 'scene') {
@@ -866,6 +1029,13 @@
     showStatus();
   });
   fullButton.addEventListener('click', goFull);
+  // v in a preview: the screen, what the fly sees of it as a map, the same as a fisheye
+  window.addEventListener('keydown', function (event) {
+    if (!preview || (event.key !== 'v' && event.key !== 'V')) return;
+    state.look = {screen: 'map', map: 'fisheye', fisheye: 'screen'}[state.look];
+    resize();
+    showStatus();
+  });
   // the computer hears at once that the page filled the screen, or left the front
   document.addEventListener('fullscreenchange', function () { info(); showStatus(); });
   document.addEventListener('visibilitychange', info);

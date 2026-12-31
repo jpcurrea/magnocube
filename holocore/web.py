@@ -104,6 +104,7 @@ import webbrowser
 import numpy as np
 
 from holocore import build
+from holocore import eyes
 from holocore import provenance
 
 FORMAT = 'holocube-web-1'
@@ -223,6 +224,28 @@ center_x_mm = 0
 center_y_mm = 0
 # -1 if the fly sees the screen in a mirror
 scale_x = 1
+
+[eyes]
+# The field of view of the fly, for the preview: v in the preview goes
+# from the picture of the screen to what the fly sees of it. In degrees,
+# left and right as the fly has them. Read off two renderings of the
+# ommatidia of a fly with their viewing directions (2026-12-31, see
+# holocore/eyes.py).
+# How far the right eye sees to the left of straight ahead, at the
+# horizon, and the left eye to the right: between them both eyes see.
+binocular_left = 17
+binocular_right = 18.8
+# how far above and below the horizon that zone of both eyes reaches
+binocular_up = 87
+binocular_down = 75
+# from straight back to where the left eye, and the right eye, starts
+# to see, at the horizon: between them neither eye sees
+blind_left = 15
+blind_right = 23
+# PLACEHOLDER(user): how far above and below the horizon that blind
+# zone reaches. The renderings do not say.
+blind_up = 60
+blind_down = 60
 """
 
 
@@ -346,6 +369,8 @@ def read_settings(fn):
                      'frames': max(parser.getint('patch', 'frames'), 1),
                      'every': parser.getfloat('patch', 'every')},
            'screens': {}}
+    # the field of view of the fly, for the preview
+    out['eyes'] = eyes.check({key: parser.get('eyes', key) for key in eyes.FIELD}, f"{fn}: [eyes]")
     if out['display']['heading'] not in ('smooth', 'raw'):
         raise ValueError(f"{fn}: heading is smooth or raw, not {out['display']['heading']!r}")
     if out['display']['texture_filter'] not in ('linear', 'nearest'):
@@ -1487,6 +1512,10 @@ class Hub():
                          'patch': screen_patch(screens[screen], self.settings['patch']),
                          'shade': screen_shade(screens[screen]),
                          'colors': screens[screen].get('colors', COLOR_DEFAULTS),
+                         # for a preview of what the fly sees: where each view looks, and the field of its eyes
+                         'eye': {'field': self.settings.get('eyes', eyes.FIELD),
+                                 'views': [{'rect': view['rect'], 'matrix': view['matrix'].T.ravel().tolist()}
+                                           for view in screen_views(screens[screen])]},
                          'views': [view['name'] for view in screen_views(screens[screen])],
                          'rate': self.rate, 'codes': {'sample': SAMPLE, 'frames': FRAMES}})
             if self.scene_msg is not None:
@@ -1689,10 +1718,13 @@ class Hub():
         self.events.append({'time': now, 'sample': self.seq, 'row': current['row'], 'rule': rule.name,
                             'on': bool(on), 'items': items})
 
-    def preview_address(self):
-        """The address of the preview, for a browser on this computer."""
+    def preview_address(self, view=None):
+        """The address of the preview, for a browser on this computer.
+        view: 'map' or 'fisheye' for one that starts with what the fly
+        sees (v in the preview changes it)."""
         port, key = self.settings['server']['port'], self.settings['server']['key']
-        return f"http://127.0.0.1:{port}/?preview" + (f"&key={key}" if key else '')
+        return (f"http://127.0.0.1:{port}/?preview" + (f"&view={view}" if view else '')
+                + (f"&key={key}" if key else ''))
 
     def phone_pages(self):
         """The pages that a browser on an Android phone has open."""
@@ -2481,8 +2513,9 @@ def main(argv=None):
                   "c DEPTH [WIDTH [AT]] for the crease (s or c alone says what is set)")
             print("which of red, green and blue the screen uses: ch STIMULUS [PATCH], as in  ch gb  or  "
                   "ch b rgb  (ch alone says what is set)")
-            print("p opens the preview in the browser of this computer, full puts the page of a phone on the "
-                  "USB cable in full screen")
+            print("p opens the preview in the browser of this computer (p fly: what the fly sees of the screen, as a "
+                  "map of all directions; p fisheye: the same as a fisheye), "
+                  "full puts the page of a phone on the USB cable in full screen")
             runner = None
             for line in sys.stdin:
                 word = line.strip().lower()
@@ -2506,9 +2539,15 @@ def main(argv=None):
                     except ValueError as err:
                         print(f"web         - {err}")
                     continue
-                if word in ('p', 'preview'):
-                    print(f"web         - opening {hub.preview_address()}")
-                    webbrowser.open(hub.preview_address())
+                if parts and parts[0] in ('p', 'preview') and len(parts) <= 2:
+                    look = parts[1] if len(parts) > 1 else None
+                    if look not in (None, 'screen', 'fly', 'map', 'fisheye'):
+                        print("web         - p, p fly (what the fly sees, as a map of all directions) or "
+                              "p fisheye (the same as a fisheye)")
+                        continue
+                    address = hub.preview_address({None: None, 'screen': None, 'fly': 'map'}.get(look, look))
+                    print(f"web         - opening {address}")
+                    webbrowser.open(address)
                     continue
                 if word in ('full', 'fullscreen'):
                     # in a thread of its own: it waits for the phone, and an experiment can go on

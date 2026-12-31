@@ -52,6 +52,34 @@ def viewport_span(matrices, default=(-1., 1.)):
     return float(np.median(lows)), float(np.median(highs))
 
 
+def level_direction(down, across, turns=0, mirror=False):
+    """The level direction among the viewports that a step in the
+    picture of the surround goes toward.
+
+    Parameters
+    ----------
+    down, across : float
+        The step from the middle of the picture, in rows and columns
+        of what Surround.compose returns.
+    turns, mirror
+        As for Surround.
+
+    Returns
+    -------
+    x, z : float
+        x to the right and -z ahead, as the viewports count them.
+    """
+    # the same steps as Surround.make_table, on a picture of 3 by 3
+    coords = np.array([-1., 0., 1.])
+    grid = np.stack(np.meshgrid(coords, -coords), axis=-1)
+    if mirror:
+        grid = grid[:, ::-1]
+    if int(turns) % 4:
+        grid = np.rot90(grid, int(turns) % 4)
+    u, v = down * grid[2, 1] + across * grid[1, 2]
+    return float(u), float(-v)
+
+
 class Surround():
     """The table for one layout, video size and set of viewports.
 

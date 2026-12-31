@@ -15,6 +15,8 @@ frame of the stimulus. It shows
 - what the stimulus program prints, in the console at the bottom
 - a small button for each experiment. The keys do the same: 1 to 9
   start an experiment, backspace aborts it and escape quits
+- what the fly sees of the stimulus, as a fisheye or as a map of all
+  directions, in a panel of its own (the display menu, holocore.eyes)
 - display options, in the display menu of the bar at the top. They are
   kept in holocube_gui.json and can be set
   from an experiment with hc.gui.set(surround='ring', ...)
@@ -48,7 +50,9 @@ import numpy as np
 import pyqtgraph as pg
 from PyQt5 import QtCore, QtGui, QtWidgets
 
+from holocore import eyes
 from holocore import playback
+from holocore import surround as surround_module
 from holocore import video_player_server as player
 from holocore.surround import Surround
 
@@ -64,9 +68,11 @@ DEFAULTS = {
     'histogram_bins': 100,    # the number of wedges in that ring
     'surround_turns': 3,      # quarter turns of the surround, to line it up with the video
     'surround_mirror': False,  # mirror the surround, for a camera on the other side
+    'fly_eye': 'off',         # what the fly sees of the stimulus: 'fisheye', 'map' or 'off'
 }
 CHOICES = {'surround': ('cube', 'ring', 'off'), 'traces': ('horizontal', 'vertical'),
-           'anchor': ('objective', 'relative')}
+           'anchor': ('objective', 'relative'), 'fly_eye': ('off',) + eyes.KINDS}
+EYE_SIDE = 300   # the height in pixels of the picture of what the fly sees
 BIG = 16777215  # what Qt calls no limit on a size
 MAX_SAMPLES = 20000
 
@@ -361,6 +367,34 @@ class TrackingView(player.VideoGUI):
                     turns=opts['surround_turns'], mirror=opts['surround_mirror'])
         return self.surround
 
+    def facing(self):
+        """Where the fly faces among the viewports: (x, 0, z), or None
+        without a heading.
+
+        The surround is lined up with the video (its quarter turns and
+        its mirror), so the fly faces what the surround shows on the
+        side of the video that its head points to.
+        """
+        if not np.isfinite(self.heading):
+            return None
+        # the head is drawn at the angle of the heading in the view. A
+        # step that way, in the numbers of the picture as it is shown
+        first, second = np.cos(self.heading), np.sin(self.heading)
+        image = self.image_objective
+        try:
+            start = image.mapFromView(QtCore.QPointF(0., 0.))
+            end = image.mapFromView(QtCore.QPointF(100. * first, 100. * second))
+            first, second = end.x() - start.x(), end.y() - start.y()
+        except (AttributeError, TypeError):
+            pass   # the view is not laid out yet: it has y up and no turn
+        down, across = (second, first) if image.axisOrder == 'row-major' else (first, second)
+        if self.rotate270:
+            # what is shown is the picture turned half round
+            down, across = -down, -across
+        x, z = surround_module.level_direction(down, across, self.options['surround_turns'],
+                                               self.options['surround_mirror'])
+        return np.array([x, 0., z])
+
     # ------------------------------------------------------ the video
     def update_frame(self, frame, strip=None):
         """Show a frame of the fly, with the stimulus around it."""
@@ -499,6 +533,36 @@ class TrackingView(player.VideoGUI):
             plot.setXRange(time_low, time_high, padding=0)
 
 
+class EyeView(QtWidgets.QWidget):
+    """A picture that fills this widget as far as its shape allows."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.picture = None
+        self.setMinimumSize(160, 120)
+
+    def sizeHint(self):
+        return QtCore.QSize(340, 340)
+
+    def set_picture(self, img):
+        """Show an array (height, width, 3) of bytes."""
+        img = np.ascontiguousarray(img)
+        height, width = img.shape[:2]
+        # the copy owns its bytes, so the array can go
+        self.picture = QtGui.QImage(img.data, width, height, 3 * width, QtGui.QImage.Format_RGB888).copy()
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QtGui.QPainter(self)
+        painter.fillRect(self.rect(), QtGui.QColor(*eyes.AROUND))
+        if self.picture is None:
+            return
+        size = self.picture.size().scaled(self.size(), QtCore.Qt.KeepAspectRatio)
+        left, top = (self.width() - size.width()) // 2, (self.height() - size.height()) // 2
+        painter.setRenderHint(QtGui.QPainter.SmoothPixmapTransform)
+        painter.drawImage(QtCore.QRect(left, top, size.width(), size.height()), self.picture)
+
+
 class OptionsMenu(QtWidgets.QMenu):
     """The display options, as the menu of a button in the bar at the top."""
     changed = QtCore.pyqtSignal(dict)
@@ -509,6 +573,7 @@ class OptionsMenu(QtWidgets.QMenu):
              ('surround', "surround", CHOICES['surround']),
              ('histogram', "heading histogram ring", None),
              ('histogram_bins', "histogram wedges", (24, 36, 72, 100, 180, 360)),
+             ('fly_eye', "what the fly sees", CHOICES['fly_eye']),
              None,
              ('traces', "plots", CHOICES['traces']),
              ('anchor', "plot axis", CHOICES['anchor']),
@@ -828,6 +893,25 @@ class MainWindow(QtWidgets.QMainWindow):
         self.splitter.setStretchFactor(0, 5)
         self.splitter.setStretchFactor(1, 1)
         self.setCentralWidget(self.splitter)
+        # what the fly sees of the stimulus (holocore.eyes), in a panel
+        # at the side that can be dragged out of the window
+        self.eye, self.eye_key, self.eye_forward = None, None, (0., 0., -1.)
+        self.eye_view = EyeView()
+        self.eye_words = QtWidgets.QLabel("")
+        self.eye_words.setWordWrap(True)
+        self.eye_words.setStyleSheet("color: rgb(200, 200, 200); background-color: black; padding: 3px;")
+        panel = QtWidgets.QWidget()
+        layout = QtWidgets.QVBoxLayout(panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self.eye_view, 1)
+        layout.addWidget(self.eye_words)
+        self.eye_dock = QtWidgets.QDockWidget("what the fly sees", self)
+        self.eye_dock.setObjectName("fly_eye")
+        self.eye_dock.setFeatures(QtWidgets.QDockWidget.DockWidgetMovable | QtWidgets.QDockWidget.DockWidgetFloatable)
+        self.eye_dock.setWidget(panel)
+        self.addDockWidget(QtCore.Qt.RightDockWidgetArea, self.eye_dock)
+        self.eye_dock.setVisible(self.options['fly_eye'] != 'off')
         # the bar of small buttons
         self.bar = QtWidgets.QToolBar()
         self.bar.setMovable(False)
@@ -922,9 +1006,36 @@ class MainWindow(QtWidgets.QMainWindow):
         self.options.update(options)
         self.save_options()
         self.menu.show_options(self.options)
+        self.eye_dock.setVisible(self.options['fly_eye'] != 'off')
         if self.video is not None:
             self.video.apply_options()
             self.hist_label.setText(self.video.hist_summary)
+
+    def update_eye(self, strip):
+        """Draw what the fly sees of the stimulus: the small pictures of
+        the viewports, from where the fly is and turned to its heading."""
+        kind, video = self.options['fly_eye'], self.video
+        if kind == 'off' or video is None:
+            return
+        if strip is None or not video.viewports:
+            self.eye_words.setText("no picture of the stimulus yet")
+            return
+        key = (kind, video.texture_size, len(video.viewports), id(video.viewports))
+        if key != self.eye_key:
+            self.eye_key = key
+            self.eye = eyes.FlyEye([vp['matrix'] for vp in video.viewports], video.texture_size,
+                                   side=EYE_SIDE, kind=kind)
+        if len(strip) != len(self.eye.matrices) or strip.shape[1] != self.eye.size:
+            return
+        forward = video.facing()
+        if forward is not None:
+            self.eye_forward = forward
+        self.eye_view.set_picture(self.eye.compose(strip, self.eye_forward))
+        ends = "at the rim" if kind == 'fisheye' else "at the two ends"
+        self.eye_words.setText(
+            f"Straight ahead of the fly in the middle, straight back {ends}. Black: no eye looks there. "
+            "Dark: no screen there. Red: both eyes see between these lines. Green, blue: where the right "
+            "and the left eye stop." + ("" if forward is not None else " No heading: as it last was."))
 
     def set_camera(self, name, value):
         """A setting of the camera was changed in the menu: ask the
@@ -1041,6 +1152,7 @@ class MainWindow(QtWidgets.QMainWindow):
         video.trim_data()
         video.update_frame(newest['frame'], newest['strip'])
         video.update_plots()
+        self.update_eye(newest['strip'])
         self.frames_shown += 1
         now = time.time()
         if self.options['histogram'] and now - self.last_histogram > .1:
@@ -1292,6 +1404,7 @@ class MainWindow(QtWidgets.QMainWindow):
         video.start_time, video.current_time = 0., max(float(elapsed), 1e-6)
         video.update_frame(frame, strip)
         video.update_plots()
+        self.update_eye(strip)
         video.update_histogram()
         self.hist_label.setText(video.hist_summary)
         self.shown = index

@@ -174,6 +174,20 @@ text of the settings file that it writes (`web.config`), and one in
   preview inside the window of `run_gui.py`, and a preview that shows the
   frames the phone really drew (the page reports them every 12 frames, so
   it would lag by about 0.1 s).
+- [ ] **What the fly sees** (built on 2026-12-31): the stimulus from where
+  the fly is, as a map of all directions or as a fisheye, with the zones
+  that both eyes and neither eye see. In the window of `run_gui.py`
+  (`what the fly sees` in the display menu, also in playback) and in the
+  preview of the phone page (`v`, `p fly`). The angles are `FIELD` in
+  `holocore/eyes.py` and `[eyes]` in `web.config`, read off two renderings
+  of the ommatidia. To do, `PLACEHOLDER(user)`: how far up and down the
+  blind zone behind the fly reaches (60 degrees is a guess), and how the
+  zones narrow away from the horizon (a cosine is a guess): the viewing
+  directions of the ommatidia would settle both. To check on the rig: that
+  the surround is lined up with the video, since where the fly faces is
+  taken from that. Not built: a picture through the ommatidia (one sample
+  for each, with its acceptance angle), the angles of the rig window in a
+  settings file, and a film of the panel saved with a recording.
 - [ ] **Which colours a screen uses** (built on 2026-12-31): `channels`
   and `ref_channels` under `[screen]` of a viewport config file for the
   window of the rig; `channels` and `patch_channels` under a `[screen ...]`
