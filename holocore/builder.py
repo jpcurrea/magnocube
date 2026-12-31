@@ -485,6 +485,17 @@ class Builder(QtWidgets.QMainWindow):
         side = QtWidgets.QVBoxLayout(right)
         self.count = QtWidgets.QLabel()
         side.addWidget(self.count)
+        # how long the experiment takes: every test once, and the rests
+        self.total = QtWidgets.QLabel()
+        self.total.setWordWrap(True)
+        self.total.setToolTip(wrapped(
+            "How long the experiment takes: every test once, and a rest before each. It is the same on "
+            "every run, since nothing in a test changes its length. A test that lasts one round of something "
+            "(the durations jitter, path and light) is counted in frames, at 120 frames a second here: at "
+            "another rate it takes longer or shorter in proportion. For the phone the line also says how "
+            "long it can take at the most if the page drops frames. Starting and saving are not counted. "
+            "For another rate: python -m holocore.build description.json --length --freq 60"))
+        side.addWidget(self.total)
         self.text = QtWidgets.QPlainTextEdit()
         self.text.setReadOnly(True)
         self.text.setFont(QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont))
@@ -577,12 +588,18 @@ class Builder(QtWidgets.QMainWindow):
                                   if len(lengths) > 1 and all(isinstance(val, (int, float)) for val in lengths)
                                   else ", of several lengths" if len(lengths) > 1 else '')
                                + f"; devices: {', '.join(name for name, on in build.as_devices(spec.get('devices')).items() if on) or 'none'}")
+            # and how long that is in all
+            try:
+                self.total.setText(build.estimate(spec)['words'])
+            except Exception as err:
+                self.total.setText(f"how long it takes is not known: {err}")
             self.script = text
             self.text.setPlainText(text)
         except Exception as err:
             self.script = None
             self.problem.setText(str(err))
             self.count.setText('')
+            self.total.setText('')
         # the lines that say what the numbers of a form come to
         for label, words in getattr(self, 'notes', []):
             try:

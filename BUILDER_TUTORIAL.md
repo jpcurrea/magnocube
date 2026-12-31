@@ -51,6 +51,7 @@ Find these parts before going on:
 | Toolbar | top | `new`, `open`, `save`, `try`, `adding your own` |
 | Tabs | left | `experiment`, `stimuli`, `tests`, `triggers`, `as text`: the forms you fill in |
 | Count line | top right | how many tests there are, how long each is, and which devices are used |
+| Total line | under the count line | how long the whole experiment takes: every test once, and a rest before each. Rest the mouse on it to see what is counted |
 | Script | right | the Python script that your forms make. It changes as you type. You cannot type in it |
 | Red words | under the script | what is wrong, when something is. While there are red words there is no script |
 | Help line | bottom left | a reminder of the next point |

@@ -698,7 +698,7 @@ def numbers(values):
 
 # a test that lasts one round of something gets this many frames more
 # on a page, which starts it a few ms after it was told to
-PAGE_MARGIN = 3
+PAGE_MARGIN = build.PAGE_MARGIN
 
 
 class Show():

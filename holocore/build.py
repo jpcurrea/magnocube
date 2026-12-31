@@ -3138,6 +3138,163 @@ def count_tests(spec):
     return sum(group_size(group)[0] for group in groups_of(spec))
 
 
+# a test that lasts one round of something gets this many frames more
+# on a page, which starts it a few ms after it was told to
+PAGE_MARGIN = 3
+
+
+def span(seconds):
+    """A time in words: 26 s, 12 min 5 s, 1 h 3 min."""
+    if not np.isfinite(seconds):
+        return 'no end'
+    if seconds < 59.95:
+        return f"{float(f'{seconds:.3g}'):g} s"
+    seconds = int(round(seconds))
+    if seconds < 3600:
+        return f"{seconds // 60} min" + (f" {seconds % 60} s" if seconds % 60 else '')
+    minutes = int(round(seconds / 60.))
+    return f"{minutes // 60} h" + (f" {minutes % 60} min" if minutes % 60 else '')
+
+
+def estimate(spec, freq=120., page=None, pause=.1):
+    """How long an experiment takes, from its description.
+
+    Every test runs once, in a random order, with the rest before it,
+    and nothing in a test changes how long it is. So the length of
+    the experiment is the sum of its tests and as many rests, the
+    same on every run. Two things move it:
+
+    * A test that lasts one round of something (the durations
+      'jitter', 'path' and 'light') is counted in frames, and so its
+      seconds go with the frames a second. A page ends such a test
+      when it has drawn all the frames, or half its time and half a
+      second late at the most: that gives `most`.
+    * In the window of run_magno.py a frame that is late makes the
+      experiment longer, since the frames are counted there for
+      every test. That is not in these numbers.
+
+    What comes before the first test and after the last (starting
+    the camera, saving the file) is not in them either.
+
+    Parameters
+    ----------
+    spec : dict
+        The description, as script takes it.
+    freq : float, default=120
+        The frames a second: --freq of run_magno.py and run_web.py.
+    page : bool, optional
+        True for the pages of run_web.py, False for the window of
+        run_magno.py. As it is, a description with the devices of
+        the phone is taken to be for a page.
+    pause : float, default=0.1
+        The seconds between two tests in the window, for a
+        description without a rest (run_magno.py takes 0.1).
+        On a page there is nothing between them then.
+
+    Returns
+    -------
+    dict
+        tests     the number of tests
+        lengths   the seconds of each, in the order of expand
+                  (numpy.inf for a test without an end)
+        counted   how many of them are counted in frames
+        rest      the seconds between two tests
+        of_tests  the seconds of all the tests
+        of_rests  the seconds of all that is between them
+        seconds   both together
+        most      the same, with every test that is counted in
+                  frames as late as a page lets it be
+        freq, page   as they were taken
+        words     all of this in a line
+    """
+    freq = float(freq)
+    if not freq > 0:
+        raise ValueError("freq is the frames a second: a number above 0")
+    if page is None:
+        dev = spec.get('devices')
+        page = (dev if isinstance(dev, str) else (dev or {}).get('preset')) == 'phone'
+    stim_names = [stim['name'] for stim in spec.get('stimuli') or []]
+    trigger_names = [trig['name'] for trig in spec.get('triggers') or []]
+    shared = spec.get('duration', 10.)
+    rounds = {}
+
+    def frames_of(key, args):
+        """The frames of one round of a jitter, a path or a light."""
+        if not isinstance(args, dict):
+            raise ValueError(f"a test with the duration {key!r} needs a {key} that has a round: "
+                             f"the arguments of build.{MADE_BY[key]}")
+        mark = (key, json.dumps(args, sort_keys=True, default=str))
+        if mark not in rounds:
+            if key == 'jitter':
+                rounds[mark] = as_jitter(args).frames
+            else:
+                rounds[mark] = (as_path(args) if key == 'path' else as_sequence(args)).frames(freq)
+        return rounds[mark]
+
+    def length(values, rules, default):
+        """The seconds of a test, and whether they are counted in frames."""
+        what = sorted_out(values, stim_names, rules, trigger_names)
+        duration = what['test'].get('duration', default)
+        if isinstance(duration, str) and duration == 'endless':
+            return np.inf, False
+        if isinstance(duration, str):
+            if duration not in ('jitter', 'path', 'light'):
+                raise ValueError(f"a duration is a number of seconds, 'endless', 'jitter', 'path' or 'light', "
+                                 f"and not {duration!r}")
+            if duration == 'light':
+                frames = frames_of('light', what['test'].get('light'))
+            else:
+                each = [frames_of(duration, mot[duration]) for mot in what['motions'].values()
+                        if mot.get(duration) is not None]
+                if not each:
+                    raise ValueError(f"a test with the duration {duration!r} needs a stimulus with a {duration}")
+                frames = max(each)
+            # the first frame of a test in the window only starts it
+            return (frames + (PAGE_MARGIN if page else 1)) / freq, True
+        a_number('duration', duration)
+        duration = float(duration)
+        if not duration > 0:
+            raise ValueError("a duration is above 0")
+        if page or not np.isfinite(duration):
+            return float(duration), False
+        return int(round(duration * freq)) / freq, False
+
+    def late(seconds, counted):
+        """As long as a page waits for the frames of a test."""
+        return 1.5 * seconds + .5 if counted and page else seconds
+
+    tests = [length(values, rules, shared) for values, rules in expanded(spec)]
+    lengths = [seconds for seconds, _ in tests]
+    rest = spec.get('rest')
+    if rest is not None:
+        values = dict(rest.get('fixed') or {})
+        values['duration'] = rest.get('duration', 3.)
+        between = length(values, {}, 3.)
+    else:
+        between = (0. if page else float(pause), False)
+    # the window names each test with a frame of its own
+    more = 0. if page else 1. / freq
+    count = len(tests)
+    of_tests, of_rests = float(sum(lengths)), count * (between[0] + more)
+    out = {'tests': count, 'lengths': lengths, 'counted': sum(1 for _, counted in tests if counted),
+           'rest': between[0], 'of_tests': of_tests, 'of_rests': of_rests, 'seconds': of_tests + of_rests,
+           'most': float(sum(late(*test) for test in tests)) + count * (late(*between) + more),
+           'freq': freq, 'page': bool(page)}
+    if not np.isfinite(out['seconds']):
+        words = "a test without an end: it runs until it is stopped"
+    else:
+        words = f"about {span(out['seconds'])} in all"
+        if of_rests >= .05 and count:
+            words += (f": {span(of_tests)} of tests and {span(of_rests)} "
+                      + ('of rests' if rest is not None else 'between them'))
+        if out['counted'] or between[1]:
+            words += f", at {freq:g} frames a second"
+        if out['most'] > out['seconds'] + .5:
+            words += f" (up to {span(out['most'])} on a page that drops frames)"
+    out['words'] = words
+    return out
+
+
 def renamed(key, chosen):
     """A key with the stimulus that was chosen in place of the name of
     the choice: choice.gain, and trigger.choice.gain."""
@@ -3669,12 +3826,20 @@ def main(argv=None):
     parser.add_argument('script', nargs='?', help="the script to write, like magno_experiments/bar_exp.py "
                                                   "(default: print it)")
     parser.add_argument('--force', action='store_true', help="write over a script that is there already")
+    parser.add_argument('--length', action='store_true',
+                        help="say how many tests there are and how long they take in all, and write nothing")
+    parser.add_argument('--freq', type=float, default=120.,
+                        help="the frames a second that --length counts with (default: 120)")
     args = parser.parse_args(argv)
     with open(args.description, 'r', encoding='utf-8') as file:
         spec = json.load(file)
     if spec.get('extras'):
         load_extras(spec['extras'], os.path.dirname(os.path.abspath(args.script or args.description)))
     text = script(spec)
+    if args.length:
+        length = estimate(spec, args.freq)
+        print(f"{spec['name']}: {length['tests']} test{'s' * (length['tests'] != 1)}, {length['words']}")
+        return 0
     if args.script is None:
         print(text)
         return 0

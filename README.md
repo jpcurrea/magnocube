@@ -1687,6 +1687,30 @@ json file:
 ```
 python -m holocore.build fbar.json magno_experiments/fbar_exp.py
 ```
+How long an experiment takes is worked out from its description:
+```
+python -m holocore.build web_experiments\spot_lattice_phone.json --length
+spot lattice phone: 350 tests, about 12 min 6 s in all: 6 min 16 s of tests and 5 min 50 s of rests, at 120 frames a second (up to 18 min 9 s on a page that drops frames)
+```
+The builder window shows the same line under its count of the tests, and
+`build.estimate(description)` gives the numbers. Every test runs once,
+with a rest before it, and nothing in a test changes its length, so the
+total is the same on every run. What can move it:
+
+- A test that lasts one round of something (the durations `jitter`,
+  `path` and `light`) is counted in frames, so its seconds go with the
+  frames a second: `--length --freq 60` for a screen at 60. Tests in
+  seconds do not change.
+- On the phone such a test ends when the page has drawn all its frames.
+  The server waits for that half the time of the test and half a second
+  more at the most, which is the `up to` of the line. A description with
+  the devices of the phone is counted this way.
+- In the window of `run_magno.py` every test is a number of frames, so
+  frames that come late make the experiment longer. That is not in the
+  line. Without a rest, the window has 0.1 s between two tests.
+
+Starting and saving are not counted, and a test that is `endless` has no
+total.
 A spot can have places and a jitter, as in
 `magno_experiments/spot_lattice.json`:
 ```json
@@ -1819,7 +1843,8 @@ them too, from the docstring that you write for it.
 - **tests**: the gain, velocity and start of each stimulus. A stimulus is
   in the tests if it has a gain. Every box takes several values with commas
   between them, as in `closed, open, -2`, and then there is a test for
-  every combination. The number of tests shows over the script. A spot
+  every combination. The number of tests shows over the script, and under
+  it how long the experiment takes in all (the line of `--length`, above). A spot
   also has an azimuth and an elevation, or, with a tick, a test at every
   place of a lattice. Another tick gives it a jitter. Under each form a
   line says what the numbers come to: how many places, how far apart, how
