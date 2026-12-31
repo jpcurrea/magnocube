@@ -1791,6 +1791,10 @@ wavelengths). The name of the choice then stands for the stimulus:
  "choose": {"edge": ["edge_on", "edge_off"]},
  "vary": {"edge.velocity": [-135, 135], "edge.blur": [0, 2.8, 11.2]}
 ```
+What a test says about these stimuli is said about the choice: a key like
+`edge_on.velocity` next to this choice is refused, since `edge_on` would
+then be in the tests twice. In the builder window the boxes of such
+stimuli are those of the choice.
 Tests that are not one set of combinations go in groups. Each group has
 its own `vary`, `fixed`, `places` and `choose`, and the `fixed` of the
 description is in every group:

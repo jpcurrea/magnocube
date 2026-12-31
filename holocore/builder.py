@@ -983,7 +983,25 @@ class Builder(QtWidgets.QMainWindow):
         if not shared:
             rows += [(alias, kind_of.get((names or [''])[0], 'cylinder'), f"one of {', '.join(names)}")
                      for alias, names in cur['choose'].items()]
+        # a stimulus that a choice stands for has its boxes under the choice. With boxes
+        # of its own it would be in the tests twice (which the script refuses), so they
+        # only show when something is in them, to be taken out
+        chosen = {} if shared else {stim: alias for alias, names in cur['choose'].items() for stim in names}
+        own = {key.split('.')[0] for part in (cur['vary'], cur['fixed'], cur['places']) for key in part}
+        for alias, names in ({} if shared else cur['choose']).items():
+            under = [name for name in names if name in kind_of and name not in own]
+            if under:
+                words = QtWidgets.QLabel(f"{', '.join(under)}: in the tests as the choice {alias}. "
+                                         f"What a test says about {'them' if len(under) > 1 else 'it'} "
+                                         f"goes into the boxes of {alias}, below.")
+                words.setWordWrap(True)
+                words.setStyleSheet('color: gray; padding: 2px 6px;')
+                layout.addWidget(words)
         for name, kind, what in rows:
+            if name in chosen and name in kind_of:
+                if name not in own:
+                    continue
+                what = f"the choice {chosen[name]} stands for it. Empty these boxes, and fill in {chosen[name]} below"
             box = QtWidgets.QGroupBox(name + (f": {what}" if what else ''))
             form = QtWidgets.QFormLayout(box)
             func = build.kinds['stimulus'].get(kind)

@@ -3113,6 +3113,37 @@ def groups_of(spec):
              'choose': dict(spec.get('choose') or {}), 'about': '', 'when': None}]
 
 
+def check_choices(group, number=None):
+    """Refuse a group of tests that says something about a stimulus
+    by its own name while a choice of the group stands for it too:
+    the test of that stimulus would say two things about it, and the
+    other tests would show it next to the one that was chosen.
+
+    Parameters
+    ----------
+    group : dict
+        One of what groups_of gives.
+    number : int, optional
+        Which group it is, for the words of the error.
+    """
+    where = '' if number is None else f"group {number} of the tests: "
+    taken = {}
+    for alias, names in group['choose'].items():
+        for stim in names:
+            if stim in taken:
+                raise ValueError(f"{where}{stim} is in the choices {taken[stim]} and {alias}: "
+                                 f"a stimulus goes into one choice")
+            taken[stim] = alias
+    for part in ('vary', 'fixed', 'places'):
+        for key in group[part]:
+            stim = key.split('.')[0]
+            if stim in taken:
+                alias = taken[stim]
+                raise ValueError(f"{where}{key} is about {stim} alone, and the choice {alias} already stands for it "
+                                 f"(one of {', '.join(group['choose'][alias])}). Say it about the choice, as "
+                                 f"{alias}{key[len(stim):]}, or take {key} out")
+
+
 def rules_by_trigger(rules, trigger_names):
     """The entries of a "when", by the name of their trigger."""
     out = {}
@@ -3322,7 +3353,9 @@ def expanded(spec):
     out = []
     trigger_names = [trig['name'] for trig in spec.get('triggers') or []]
     shared = rules_by_trigger(spec.get('when') or [], trigger_names)
-    for group in groups_of(spec):
+    groups = groups_of(spec)
+    for num, group in enumerate(groups):
+        check_choices(group, num + 1 if len(groups) > 1 else None)
         rule_map = shared if group['when'] is None else rules_by_trigger(group['when'], trigger_names)
         where = places_of(group)
         loops = [[('choose', alias, name) for name in names] for alias, names in group['choose'].items()]
@@ -3748,6 +3781,7 @@ def script(spec):
                     raise ValueError(f"choose {alias}: there is no stimulus called {stim_name}")
             if not names:
                 raise ValueError(f"choose {alias}: there is nothing to choose from")
+        check_choices(group, num + 1 if len(groups) > 1 else None)
         where = places_of(group)
         for stim_name in places:
             # the places of a choice are those of every stimulus that it chooses from
