@@ -199,6 +199,17 @@ text of the settings file that it writes (`web.config`), and one in
   reported: the screen, or what the fly saw of it as a map or a fisheye,
   with a band to move through the tests. Not built: the video of the fly
   and the heading plots next to it, for runs with a camera.
+- [ ] **Trying an experiment for the phone, without the phone** (built on
+  2026-12-31): with `phone` as the set of devices, `try` in the builder
+  window runs `python run_web.py description.json --try`. The browser of
+  this computer opens the preview (the picture that the phone is told to
+  show; `v` for what the fly sees of it), the experiment waits for it and
+  runs in it, and a small window has what the program says with buttons to
+  run it again, stop it and open more previews. Nothing is stored. Checked
+  with a headless browser as the preview and the builder driven by a
+  script. To check by hand: press `try` once on the real desktop, since
+  the step that opens your own browser was not run in the tests (it is the
+  same call as `p`).
 - [ ] **Which colours a screen uses** (built on 2026-12-31): `channels`
   and `ref_channels` under `[screen]` of a viewport config file for the
   window of the rig; `channels` and `patch_channels` under a `[screen ...]`
@@ -580,8 +591,9 @@ None of this can be done at a desk.
 ## Not built, and why
 
 - A preview of the stimulus inside the builder window, drawn by the
-  playback engine. `try` runs it in a window of its own instead, which does
-  the job. Say if the preview is worth it.
+  playback engine. `try` runs it in a window of its own instead (for the
+  phone: in the browser), which does the job. Say if the preview is worth
+  it.
 - A ring for the wings that follows the fly, and a smoothed pivot for the
   center of mass. On the one recording they found no more saccades than the
   angles about the center of the ring (see below), so they wait for a

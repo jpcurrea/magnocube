@@ -1992,6 +1992,21 @@ time that starts, and next to it the description as a json file, which
 own, with a synthetic fly that turns in saccades, and keeps nothing. It uses
 the layout of the rig, `magno_viewport.config`: without the projector that is
 an ordinary window that holds the same viewports.
+
+With `phone` under `start from` (the connected devices on the experiment
+tab), `try` shows the experiment as the page of the phone draws it
+instead, with no phone: it runs `python run_web.py description.json --try`
+(see "Trying an experiment without the phone" under "Stimulus on a phone or
+another device"), the browser of this computer opens the preview, and the
+experiment starts in it. The preview is the picture that the phone is told
+to show, in the shape of its screen; `v` in it goes on to what the fly sees
+of that screen. A small window next to the builder has what the program
+says and four buttons: `run again`, `abort`, and `the screen` and
+`what the fly sees`, which each open one more preview. Closing that window,
+pressing `try` again or closing the builder ends the program. Nothing is
+stored. If the camera is ticked for the phone, a synthetic fly that turns
+in saccades stands in for it, so that what follows the heading moves.
+
 `adding your own` shows how to add kinds, as above. What the forms cannot
 say can still be written: save the script and change it by hand. The
 description is then no longer the same as the script, so opening it again
@@ -2103,6 +2118,7 @@ is in the list the next time a batch file is started.
 | `--no-video`, `--no-record` | do not store the video of the fly; do not seed, store or seal anything |
 | `--port N`, `--local` | another port; only this computer can open the page |
 | `--auto N` | wait for N pages, run the first experiment, and quit |
+| `--try` | try the first experiment without a phone, in the preview (see "Trying an experiment without the phone" below) |
 
 #### Opening it on the phone
 
@@ -2289,6 +2305,35 @@ middle of the screen. The outlines of the eyes are the measured ones of
 `shape = simple` under `[eyes]` in `web.config` draws them from the angles
 of that section instead. The patch for the photodiode is in the picture
 where it is on the screen.
+
+**Trying an experiment without the phone.**
+
+```
+python run_web.py web_experiments\spot_lattice_phone.json --try
+```
+
+opens the preview in the browser of this computer, waits until it is
+there, and runs the first experiment in it. This is what `try` in the
+builder window does for an experiment with the devices of the phone. It is
+for looking at an experiment before a fly is in front of the screen:
+
+- nothing is stored, as with `--no-record`;
+- only this computer can open the page, and any free port is used, so it
+  does not get in the way of a program that is running for the phone
+  (`--port N` names the port);
+- `--view map` or `--view fisheye` starts the preview with what the fly
+  sees, and `v` in the preview changes it at any time;
+- at its prompt, `1` runs the experiment again, `a` stops it, `p` and
+  `p fly` open one more preview, `q` quits. If no preview is open when `1`
+  is typed, one is opened first; it gives up after a minute without one
+  (`--wait SECONDS`);
+- `--no-browser` leaves the opening of the address to you;
+- `--camera dummy-saccades` gives it a synthetic fly, for what follows the
+  heading.
+
+What the preview is and is not is said above: it goes by the clock, at the
+frame rate of this computer's screen, and does not show frames that a
+phone would drop, nor the brightness corrections.
 
 **Full screen.** A browser lets a page fill the screen only when someone
 touches the page. So a tap anywhere on the page of the phone now does it

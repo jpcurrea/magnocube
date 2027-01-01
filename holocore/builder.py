@@ -341,7 +341,9 @@ DEVICE_TIPS = {
 }
 PRESET_TIPS = {
     'magnocube': "the magnetic tether: a camera above the fly, which is free to turn",
-    'phone': "the phone as the display of a fly that is held still: no camera yet, a DAQ and a light for the timing",
+    'phone': "the phone as the display of a fly that is held still: no camera yet, a DAQ and a light for the "
+             "timing. Try then shows the experiment as the page of the phone draws it, in the browser of this "
+             "computer",
     'rigid tether': "a fly glued to a pin over the wingbeat analyzer",
     'display only': "nothing but the display",
 }
@@ -443,6 +445,123 @@ class Form(QtWidgets.QWidget):
         self.changed()
 
 
+class PhoneTry(QtWidgets.QDialog):
+    """An experiment for the phone, tried without the phone: run_web.py
+    runs it with --try, and the browser of this computer shows its
+    preview, which is the picture that the phone is told to show, in
+    the shape of its screen. This window has what the program says,
+    and buttons for what one would type at its prompt.
+
+    Parameters
+    ----------
+    parent : QWidget
+    args : list of str
+        What python is started with: run_web.py, the description and
+        its options.
+    root : str
+        The folder to run it in (that of run_web.py and web.config).
+    name : str
+        The name of the experiment, for the title.
+    """
+    BUTTONS = (
+        ('run again', '1', "Run the experiment once more, in the preview."),
+        ('abort', 'a', "Stop the experiment that is running. The program stays, for another run."),
+        ('the screen', 'p', "Open a preview of the picture that the phone is told to show, in a new tab of "
+                            "the browser."),
+        ('what the fly sees', 'p fly', "Open a preview of what the fly sees of the screen, as a map of all "
+                                       "directions, in a new tab of the browser. In any preview, v goes from "
+                                       "one picture to the next."))
+
+    def __init__(self, parent, args, root, name):
+        super().__init__(parent)
+        self.setWindowTitle(f"try on the page of the phone: {name}")
+        self.resize(820, 440)
+        layout = QtWidgets.QVBoxLayout(self)
+        about = QtWidgets.QLabel(
+            "The experiment runs in the preview, in the browser of this computer: the picture that the phone is "
+            "told to show, in the shape of its screen. Nothing is stored, and no phone is needed. In the "
+            "preview, v goes on to what the fly sees of the screen.")
+        about.setWordWrap(True)
+        layout.addWidget(about)
+        row = QtWidgets.QHBoxLayout()
+        self.buttons = {}
+        for label, line, tip in self.BUTTONS:
+            button = QtWidgets.QPushButton(label)
+            button.setToolTip(wrapped(tip))
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda _=False, line=line: self.say(line))
+            row.addWidget(button)
+            self.buttons[label] = button
+        row.addStretch(1)
+        layout.addLayout(row)
+        self.text = QtWidgets.QPlainTextEdit()
+        self.text.setReadOnly(True)
+        self.text.setMaximumBlockCount(4000)
+        self.text.setLineWrapMode(QtWidgets.QPlainTextEdit.NoWrap)
+        self.text.setFont(QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont))
+        layout.addWidget(self.text, 1)
+        self.state = QtWidgets.QLabel('starting')
+        self.state.setStyleSheet('color: gray;')
+        layout.addWidget(self.state)
+        self.args, self.said, self.code = list(args), [], None
+        self.process = QtCore.QProcess(self)
+        self.process.setProcessChannelMode(QtCore.QProcess.MergedChannels)
+        self.process.setWorkingDirectory(root)
+        env = QtCore.QProcessEnvironment.systemEnvironment()
+        env.insert('PYTHONIOENCODING', 'utf-8')
+        self.process.setProcessEnvironment(env)
+        self.process.readyReadStandardOutput.connect(self.read)
+        self.process.finished.connect(self.ended)
+        self.process.errorOccurred.connect(self.failed)
+        self.process.start(sys.executable, self.args)
+
+    def running(self):
+        return self.process.state() != QtCore.QProcess.NotRunning
+
+    def say(self, line):
+        """Type a line at the prompt of the program."""
+        if self.running():
+            self.said.append(line)
+            self.process.write((line + '\n').encode('utf-8'))
+
+    def read(self):
+        text = bytes(self.process.readAllStandardOutput()).decode('utf-8', 'replace')
+        if not text:
+            return
+        self.text.moveCursor(QtGui.QTextCursor.End)
+        self.text.insertPlainText(text.replace('\r\n', '\n'))
+        self.text.moveCursor(QtGui.QTextCursor.End)
+        if self.code is None:
+            self.state.setText('running: closing this window stops it')
+
+    def ended(self, code, status=None):
+        self.read()
+        self.code = code
+        self.state.setText(f"the program has stopped (exit code {code})" if code else 'the program has stopped')
+        for button in self.buttons.values():
+            button.setEnabled(False)
+
+    def failed(self, error):
+        if error == QtCore.QProcess.FailedToStart:
+            self.code = -1
+            self.state.setText('the program did not start')
+
+    def stop(self):
+        """End the program: asked to quit first, so that it closes
+        its devices, and stopped if it does not."""
+        if not self.running():
+            return
+        self.say('q')
+        if not self.process.waitForFinished(3000):
+            self.process.kill()
+            self.process.waitForFinished(2000)
+
+    def done(self, result):
+        # closed in any way (the cross, the escape key): the program ends with its window
+        self.stop()
+        super().done(result)
+
+
 class Builder(QtWidgets.QMainWindow):
     """The window. See the top of this file.
 
@@ -463,6 +582,8 @@ class Builder(QtWidgets.QMainWindow):
         self.run_args = list(run_args or [])
         self.fn = None
         self.tries = []
+        self.phone_try = None    # the window of a try on the page of the phone
+        self.web_args = []       # more options for run_web.py in such a try
         self.group = 0           # the group of tests that the tests tab shows (-1: what is in every group)
         self.asked = set()       # the keys that were asked for with "more", and have no value yet
         self.spec = self.empty()
@@ -513,7 +634,10 @@ class Builder(QtWidgets.QMainWindow):
                 ('new', self.new, 'start over'),
                 ('open', self.open, 'open a description that was saved (a json file)'),
                 ('save', self.save, 'write the script and its description into the folder of the experiments'),
-                ('try', self.try_out, 'run it now with a make believe fly that turns in saccades. Nothing is kept'),
+                ('try', self.try_out, 'run it now with a make believe fly that turns in saccades. Nothing is kept. '
+                                      'With the devices of the phone it runs as the page of the phone draws it, '
+                                      'in the browser of this computer: the picture of the screen before a fly '
+                                      'is put in front of it, and what the fly sees of it'),
                 ('adding your own', self.help, 'how to add a kind of stimulus, a signal or a trigger')):
             action = bar.addAction(label, func)
             action.setToolTip(wrapped(tip[0].upper() + tip[1:] + '.'))
@@ -1586,9 +1710,17 @@ class Builder(QtWidgets.QMainWindow):
         self.fn = json_fn
         self.statusBar().showMessage(f"wrote {script_fn} and {os.path.basename(json_fn)}", 8000)
 
+    def preset(self):
+        """The set of devices that the experiment starts from."""
+        value = self.spec.get('devices')
+        preset = value if isinstance(value, str) else (value or {}).get('preset', 'magnocube')
+        return preset if preset in build.PRESETS else 'magnocube'
+
     def try_out(self):
-        """Run the experiment in the window of run_gui.py, with a make
-        believe fly. Nothing of it is kept."""
+        """Run the experiment now, and keep nothing of it: in the
+        window of run_gui.py with a make believe fly or, with the
+        devices of the phone, as the page of the phone draws it, in
+        the browser of this computer (see PhoneTry)."""
         if self.refresh() is None:
             QtWidgets.QMessageBox.warning(self, 'cannot try it', self.problem.text())
             return
@@ -1596,7 +1728,9 @@ class Builder(QtWidgets.QMainWindow):
         self.tries.append(temp)
         folder = os.path.join(temp, 'experiments')
         os.makedirs(folder)
-        self.write(os.path.join(folder, build.slug(self.spec['name']) + '_exp.py'))
+        script_fn, json_fn = self.write(os.path.join(folder, build.slug(self.spec['name']) + '_exp.py'))
+        if self.preset() == 'phone':
+            return self.try_phone(json_fn)
         # the files of your own that it imports have to be next to it
         for name in self.spec.get('extras', []):
             source = os.path.join(self.folder, name + '.py')
@@ -1611,7 +1745,33 @@ class Builder(QtWidgets.QMainWindow):
         self.statusBar().showMessage("started it in another window, with a make believe fly" if started
                                      else "it did not start", 8000)
 
+    def try_phone(self, json_fn):
+        """Run the description on the page of the phone, watched in
+        the preview: python run_web.py description.json --try. A
+        camera that the experiment has ticked is a make believe fly."""
+        if self.phone_try is not None:
+            # one at a time
+            self.phone_try.close()
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        temp = os.path.dirname(os.path.dirname(json_fn))
+        args = ['-u', os.path.join(root, 'run_web.py'), json_fn, '--try', '--data', os.path.join(temp, 'data')]
+        try:
+            camera = bool(build.as_devices(self.spec.get('devices'))['camera'])
+        except ValueError:
+            camera = False
+        if camera:
+            args += ['--camera', 'dummy-saccades', '--wings']
+        args += self.web_args
+        self.phone_try = PhoneTry(self, args, root, self.spec['name'])
+        self.phone_try.show()
+        self.tried = {'args': args, 'folder': temp, 'phone': True,
+                      'started': True}
+        self.statusBar().showMessage("started it as the page of the phone draws it: the preview opens in the browser",
+                                     8000)
+
     def closeEvent(self, event):
+        if self.phone_try is not None:
+            self.phone_try.close()
         # what was written for trying things out. A try that still runs keeps its files
         for temp in self.tries:
             shutil.rmtree(temp, ignore_errors=True)

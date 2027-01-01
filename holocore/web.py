@@ -1478,6 +1478,8 @@ class Hub():
         self.first_heading = 0.              # the heading as the experiment started (radians)
         self.clients, self.gone = [], []
         self.viewers = []                    # the previews: pages that only watch
+        # a try is watched in a preview: an experiment then waits for the previews too
+        self.with_viewers = False
         self.notes = {}                      # when each device was last told of, by what it asked for
         self.count = 0
         self.lock = threading.RLock()        # the pages and what runs
@@ -1508,6 +1510,8 @@ class Hub():
         host, port = self.settings['server']['host'], self.settings['server']['port']
         self.server = Server((host, port), Handler)
         self.server.hub = self
+        # port 0 is any port that is free: the one that it became
+        self.settings['server']['port'] = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.thread.start()
 
@@ -1616,7 +1620,10 @@ class Hub():
 
     def got_text(self, client, msg):
         kind = msg.get('type')
-        # a preview is only told the time: nothing that it says counts
+        # a preview is only told the time: nothing that it says counts,
+        # but, in a try, that it has built the scene (the try waits for that)
+        if client.viewer and kind == 'ready' and self.with_viewers:
+            client.ready = int(msg.get('run', -1))
         if client.viewer and kind != 'ping':
             return
         if kind == 'ping':
@@ -1971,15 +1978,18 @@ class Hub():
             self.flashes.append((self.flash_id, now, self.seq))
 
     # ---- a run
-    def wait_pages(self, count, timeout):
-        """Wait until this many pages are connected. Returns whether they are."""
+    def wait_pages(self, count, timeout, viewers=False):
+        """Wait until this many pages are connected (with viewers, the
+        previews count too). Returns whether they are."""
+        def enough():
+            with self.lock:
+                return len(self.clients) + (len(self.viewers) if viewers else 0) >= count
         until = time.time() + timeout
         while time.time() < until and self.running:
-            with self.lock:
-                if len(self.clients) >= count:
-                    return True
+            if enough():
+                return True
             time.sleep(.1)
-        return len(self.clients) >= count
+        return enough()
 
     def heading_now(self):
         """The newest heading that the pages were given (radians): 0
@@ -2108,7 +2118,8 @@ class Hub():
             until = time.time() + 5
             while time.time() < until:
                 with self.lock:
-                    if all(client.ready == self.run_id for client in self.clients):
+                    waited = self.clients + (self.viewers if self.with_viewers else [])
+                    if all(client.ready == self.run_id for client in waited):
                         break
                 time.sleep(.02)
             started = provenance.clock()
@@ -2116,7 +2127,8 @@ class Hub():
                 self.first_heading = self.heading_now()
             rows = []
             print(f"web         - {show.name}: {len(order)} test{'s' * (len(order) != 1)}, "
-                  f"{len(self.clients)} page{'s' * (len(self.clients) != 1)}")
+                  f"{len(self.clients)} page{'s' * (len(self.clients) != 1)}"
+                  + (f", {len(self.viewers)} preview{'s' * (len(self.viewers) != 1)}" if self.with_viewers else ''))
             last_flash = time.time()
             for num, index in enumerate(order):
                 parts = [(rest, False, 'rest') for rest in show.rests]
@@ -2763,9 +2775,14 @@ def main(argv=None):
                              "else is needed with it, and --page, --port and --view go with it")
     parser.add_argument('--page', type=int, default=None,
                         help="with --play: the number of the page whose frames to play, if several showed the run")
-    parser.add_argument('--view', default='map', choices=('screen', 'map', 'fisheye'),
-                        help="with --play: the picture that the page starts with (default: map)")
-    parser.add_argument('--no-browser', action='store_true', help="with --play: do not open the page")
+    parser.add_argument('--try', dest='try_out', action='store_true',
+                        help="try the first experiment without a phone: the preview opens in the browser of this "
+                             "computer and the experiment runs in it. Nothing is stored, only this computer can "
+                             "open the page, and any free port is used unless --port names one")
+    parser.add_argument('--view', default=None, choices=('screen', 'map', 'fisheye'),
+                        help="with --play or --try: the picture that the page starts with (default: map for "
+                             "--play, screen for --try)")
+    parser.add_argument('--no-browser', action='store_true', help="with --play or --try: do not open the page")
     parser.add_argument('descriptions', nargs='*',
                         help="the experiments: json files as holocore.build and the builder window make them, "
                              "or folders, for every json file in them (one that a page cannot show is left "
@@ -2806,13 +2823,17 @@ def main(argv=None):
                              "where winget puts it)")
     parser.add_argument('--auto', type=int, default=None, metavar='PAGES',
                         help="run the first experiment as soon as this many pages are connected, then quit")
-    parser.add_argument('--wait', type=float, default=60., help="how long --auto waits for the pages (seconds)")
+    parser.add_argument('--wait', type=float, default=60., help="how long --auto waits for the pages, and --try for the preview (seconds)")
     args = parser.parse_args(argv)
     if args.play:
-        return play(args.play, page=args.page, port=args.port or 0, view=args.view, config=args.config,
+        return play(args.play, page=args.page, port=args.port or 0, view=args.view or 'map', config=args.config,
                     browser=not args.no_browser)
     if not args.descriptions:
         parser.error("give a description (a json file) or a folder of them, or --play with a data file")
+    if args.try_out:
+        args.no_record, args.local = True, True
+        if args.port is None:
+            args.port = 0
 
     from holocore.camera import Camera
     settings = read_settings(args.config)
@@ -2912,12 +2933,40 @@ def main(argv=None):
         print(f"{num + 1}           - {show.name}: {len(show.tests)} test{'s' * (len(show.tests) != 1)}"
               f" ({using or 'no devices'})")
     print('ready')
+    watch = hub.preview_address(None if args.view in (None, 'screen') else args.view)
+
+    given_up = threading.Event()
+
+    def attempt(show):
+        # a try is watched in the preview: open one if none is there, and wait for it
+        given_up.clear()
+        if not hub.wait_pages(1, 0, viewers=True):
+            print(f"try         - {'opening' if not args.no_browser else 'waiting for'} the preview: {watch}")
+            if not args.no_browser:
+                webbrowser.open(watch)
+            until = time.time() + args.wait
+            while not hub.wait_pages(1, .2, viewers=True):
+                if given_up.is_set():
+                    # a or q while it waits
+                    return None
+                if time.time() >= until:
+                    print(f"try         - no preview came in {args.wait:g} seconds: open that address in a browser "
+                          f"of this computer, then type 1")
+                    return None
+        return hub.run(show)
+
     try:
-        if args.auto is not None:
+        if args.try_out and shows:
+            hub.with_viewers = True
+            print(f"try         - {shows[0].name}, watched in the preview. Nothing is stored. In the preview, v "
+                  f"goes from the picture of the screen to what the fly sees of it")
+        if args.auto is not None and not args.try_out:
             if hub.wait_pages(args.auto, args.wait):
                 hub.run(shows[0])
             else:
                 print(f"web         - gave up waiting for {args.auto} page{'s' * (args.auto != 1)}")
+        elif args.try_out:
+            print("type 1 to run it again, a to abort, p for one more preview (p fly: of what the fly sees), q to quit")
         else:
             print("type the number of an experiment to run it, a to abort, f to flash the patch, q to quit")
             print("to make the brightness of the screen even: s POWER [ANGLE] for its slant, "
@@ -2927,7 +2976,11 @@ def main(argv=None):
             print("p opens the preview in the browser of this computer (p fly: what the fly sees of the screen, as a "
                   "map of all directions; p fisheye: the same as a fisheye), "
                   "full puts the page of a phone on the USB cable in full screen")
+        if args.auto is None or args.try_out:
             runner = None
+            if args.try_out and shows:
+                runner = threading.Thread(target=attempt, args=(shows[0],), daemon=True)
+                runner.start()
             for line in sys.stdin:
                 word = line.strip().lower()
                 parts = word.split()
@@ -2967,6 +3020,7 @@ def main(argv=None):
                 if word in ('q', 'quit', 'exit'):
                     break
                 if word in ('a', 'abort'):
+                    given_up.set()
                     hub.abort()
                 elif word in ('f', 'flash'):
                     hub.flash()
@@ -2974,16 +3028,19 @@ def main(argv=None):
                     if runner is not None and runner.is_alive():
                         print("web         - an experiment is running: a to abort it")
                     else:
-                        runner = threading.Thread(target=hub.run, args=(shows[int(word) - 1],), daemon=True)
+                        runner = threading.Thread(target=attempt if args.try_out else hub.run,
+                                                  args=(shows[int(word) - 1],), daemon=True)
                         runner.start()
                 elif word:
                     print("the number of an experiment, a to abort, f to flash the patch, q to quit, "
                           "s or c with numbers for the brightness of the screen, p for the preview, "
                           "full for full screen on the phone")
+            given_up.set()
             hub.abort()
             if runner is not None:
                 runner.join(30)
     except KeyboardInterrupt:
+        given_up.set()
         hub.abort()
     finally:
         hub.close()

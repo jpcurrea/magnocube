@@ -137,6 +137,16 @@ Things to know about `try`:
 - If you opened the builder with `batch\build.bat` on a computer without the
   projector, a line that starts with `WARNING` says that the stimulus is in a
   window in place of the projector. That is fine for trying things.
+- For an experiment on the phone, `try` works in another way. When
+  `start from` on the `experiment` tab says `phone` (section 6), no second
+  main window opens. Your web browser opens a page with the picture that
+  the phone will show, in the shape of its screen, and the experiment
+  starts in it by itself. Press `v` in that page to see what the fly sees
+  of the screen, as a map of all directions; `v` again for a fisheye, and
+  once more for the screen. A small window next to the builder shows what
+  the program says, with the buttons `run again` and `abort`. Close that
+  small window when you have seen enough: that ends the program. You do
+  not need the phone for this.
 
 ## 4. Several values make several tests
 
@@ -254,8 +264,10 @@ decide it, using the hover help: one on the `stimuli` tab and one on the
    ![Rests between the tests, and the connected devices](images/builder_tutorial/devices.png)
 
 5. To see what a set does, change `start from` to `phone` and look at the
-   ticks and the count line. Then change it back to `magnocube` and tick
-   `wings` again.
+   ticks and the count line. While it says `phone`, `try` shows the
+   experiment in your web browser, as the phone will draw it (see "Things
+   to know about `try`" in section 3). Then change it back to `magnocube`
+   and tick `wings` again.
 
    **You should see** `devices: camera, wings` again.
 
