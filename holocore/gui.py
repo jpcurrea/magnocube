@@ -1035,7 +1035,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.eye_words.setText(
             f"Straight ahead of the fly in the middle, straight back {ends}. Black: no eye looks there. "
             "Dark: no screen there. Red: both eyes see between these lines. Green, blue: where the right "
-            "and the left eye stop." + ("" if forward is not None else " No heading: as it last was."))
+            "and the left eye stop. "
+            + ("The outlines are from the axes of the ommatidia." if eyes.measured(self.eye.field) is not None
+               else "The outlines are from a few angles (the simple shape).")
+            + ("" if forward is not None else " No heading: as it last was."))
 
     def set_camera(self, name, value):
         """A setting of the camera was changed in the menu: ask the

@@ -178,12 +178,17 @@ text of the settings file that it writes (`web.config`), and one in
   the fly is, as a map of all directions or as a fisheye, with the zones
   that both eyes and neither eye see. In the window of `run_gui.py`
   (`what the fly sees` in the display menu, also in playback) and in the
-  preview of the phone page (`v`, `p fly`). The angles are `FIELD` in
-  `holocore/eyes.py` and `[eyes]` in `web.config`, read off two renderings
-  of the ommatidia. To do, `PLACEHOLDER(user)`: how far up and down the
-  blind zone behind the fly reaches (60 degrees is a guess), and how the
-  zones narrow away from the horizon (a cosine is a guess): the viewing
-  directions of the ommatidia would settle both. To check on the rig: that
+  preview of the phone page (`v`, `p fly`). The outlines of the eyes are
+  measured since 2026-12-31: drawn around the optical axes of the
+  ommatidia (`mi1_visual_data.csv` of flywire-tools), kept in
+  `holocore/eye_field.npz` and made with `python -m holocore.eyes
+  AXES.csv`, with the two eyes as mirror images of each other and the
+  outline smoothed over 8 degrees (`--each-eye` and `--smooth` change
+  that). To decide: the margin past the outermost axes (2.5 degrees,
+  about half the angle between neighbours) is a first choice, and up and
+  ahead are those of the table of axes,
+  which may not be how the head is held in flight. The older outlines from
+  a few angles are `shape = simple`. To check on the rig: that
   the surround is lined up with the video, since where the fly faces is
   taken from that. Not built: a picture through the ommatidia (one sample
   for each, with its acceptance angle), the angles of the rig window in a

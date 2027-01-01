@@ -641,20 +641,68 @@ it works the same when a recording is played back.
   rim is straight back.
 - Black is where neither eye looks, and the dark gray is where an eye looks
   and no viewport shows anything. Between the two red lines both eyes see.
-  The green line is where the right eye stops seeing behind the fly, and the
-  blue line where the left eye does. The faint grid is every 30 degrees.
+  The green line is where the right eye stops seeing, and the blue line
+  where the left eye does. The faint grid is every 30 degrees.
 
-Where the eyes look is a handful of angles, `FIELD` at the top of
-`holocore/eyes.py`. They were read off two renderings of the ommatidia of a
-fly with their viewing directions: 322 degrees around the horizon are seen
-(the 38 behind the fly are not: 15 to the left of straight back and 23 to the
-right), 36 degrees in front by both eyes (17 to the left and 18.8 to the
-right of straight ahead), and that zone of both eyes reaches from 75 degrees
-below the horizon to 87 above it. Two things in it are guesses, marked
-`PLACEHOLDER(user)`: how the zones narrow above and below the horizon (like a
-cosine here), and how far up and down the blind zone reaches (60 degrees
-here). The viewing directions of the ommatidia themselves would give the real
-outlines.
+Where the eyes look is measured: the outlines are drawn around the optical
+axes of the ommatidia, the direction in which each one looks (786 of a left
+eye and 796 of a right eye, from `mi1_visual_data.csv` of flywire-tools).
+They are kept in `holocore/eye_field.npz`, and
+```
+python -m holocore.eyes                 what that file holds
+python -m holocore.eyes AXES.csv        make it again from a table of axes
+```
+The table of axes is a csv file with a line for each ommatidium and the
+columns `side` (left or right) and `optical_x`, `optical_y`, `optical_z`:
+x ahead of the fly, y to its left, z up. The two eyes are taken to be mirror
+images of each other: the outline of the left eye is drawn around its own
+axes and those of the right eye in a mirror, and the right eye gets the same
+outline in a mirror. So the field is the same to the left and to the right,
+and what differs between the two eyes of the one fly is averaged out
+(`--each-eye` draws each eye around its own axes instead). An outline is
+drawn in three steps (`outline` in `holocore/eyes.py`), each with a number
+that can be given:
+
+| | default | |
+|---|---|---|
+| `--reach` | 10 | a direction with no axis within so many degrees is outside the eye. More than the widest gap between neighbours, so that no hole opens inside |
+| `--margin` | 2.5 | how far past its outermost axes an eye sees: about half the angle between neighbours |
+| `--smooth` | 8 | the outline is smoothed over so many degrees: bumps and dents smaller than about twice that go, and a straight edge stays where it is. 0 follows the single ommatidia at the edge, 12 and more makes the zone of both eyes a nearly straight strip |
+
+With these each eye sees 44 percent of all directions, both see 7 and
+neither 19. The zone of both eyes is not the lens shape that was drawn here
+before: it is a strip that is narrowest just below the horizon and widest
+high up and low down. It reaches so far to either side of straight ahead:
+
+| elevation | to either side | wide |
+|---|---|---|
+| 75 | 17.4 | 34.8 |
+| 60 | 17.4 | 34.8 |
+| 45 | 14.6 | 29.2 |
+| 30 | 11.4 | 22.9 |
+| 15 | 10.4 | 20.7 |
+| 0 | 10.0 | 20.0 |
+| -15 | 8.3 | 16.5 |
+| -30 | 10.7 | 21.4 |
+| -45 | 16.7 | 33.4 |
+| -60 | 16.3 | 32.7 |
+
+It reaches from 71 degrees below the horizon to straight up. Behind the fly
+neither eye sees: at the horizon from 158 degrees to either side, and lower
+down much more (from 126 degrees at 60 below). Of the axes, 99.8 percent lie
+inside the outline of their own eye (three of the right eye are up to 1
+degree outside, where the smoothing rounds a corner), and of the 327
+ommatidia that have an axis of the other eye within 3.5 degrees, 98 percent
+lie in the zone of both. The axes are directions only, as for a screen that
+is far away next to the 0.7 mm between the eyes. Up and ahead are those of
+the table of axes.
+
+The outlines that were here before are still there as `shape = simple`: a
+handful of angles (`FIELD` at the top of `holocore/eyes.py`) that were read
+off two renderings of the same ommatidia with their axes drawn as rays, with
+the zones narrowing like a cosine above and below the horizon. That shape
+was a guess, and the axes do not bear it out. It is what is drawn if
+`eye_field.npz` is not there.
 
 What it is not: it takes the fly to be upright in the middle of the
 viewports and only to turn, as on the tether. It shows which part of the
@@ -2236,10 +2284,11 @@ gives. The two pictures, their colours and their lines are those of the rig
 window (see "What the fly sees" under "One window for the video, the
 stimulus and the experiments"), and so are their limits. With a camera, the
 view turns with the heading of the fly; without one, the fly faces the
-middle of the screen. The angles of the eyes are under `[eyes]` in
-`web.config`, with the same values at first as `FIELD` in
-`holocore/eyes.py`. The patch for the photodiode is in the picture where it
-is on the screen.
+middle of the screen. The outlines of the eyes are the measured ones of
+`holocore/eye_field.npz`, which the page fetches from the program;
+`shape = simple` under `[eyes]` in `web.config` draws them from the angles
+of that section instead. The patch for the photodiode is in the picture
+where it is on the screen.
 
 **Full screen.** A browser lets a page fill the screen only when someone
 touches the page. So a tap anywhere on the page of the phone now does it

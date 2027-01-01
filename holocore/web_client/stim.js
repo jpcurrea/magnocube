@@ -89,6 +89,9 @@
   const PLAY_HIGH = 60;      // the height of its band under the picture, as in index.html
   const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4];
   state.eyeFailed = false;
+  // the measured field of view, as a picture of all directions: for each,
+  // how far it is from the outline of what the left and the right eye see
+  state.eyeField = null;
   state.eyeHeading = 0;
   // the size of what is drawn into: the page, or the picture of the screen
   // that eyeBegin makes
@@ -330,12 +333,21 @@
   // and the view that shows it gives the colour. Dark blue-gray is where no
   // view shows anything, black where neither eye looks. The lines: a grid
   // every 30 degrees, in red the zone that both eyes see, in green and blue
-  // where the right and the left eye stop seeing behind the fly. The same
-  // numbers as holocore/eyes.py, which says where they are from.
+  // where the right and the left eye stop seeing elsewhere. The same
+  // numbers as holocore/eyes.py, which says where they are from: the
+  // outlines are read from a table that was made from the axes of the
+  // ommatidia (u_field: the degrees from each direction to the outline of
+  // the left and of the right eye, negative inside it), or, without it,
+  // worked out from a few angles. A line of the table is where that
+  // distance is near 0: how fast it changes from pixel to pixel says how
+  // many degrees a pixel is there, so the line is as wide everywhere.
+  const slopes = !!gl.getExtension('OES_standard_derivatives');
   const eye = program(
     'attribute vec2 a_pos; varying vec2 v_uv;\n' +
     'void main() { gl_Position = vec4(a_pos, 0.0, 1.0); v_uv = 0.5 * a_pos + 0.5; }',
+    (slopes ? '#extension GL_OES_standard_derivatives : enable\n' : '') +
     precision + 'varying vec2 v_uv; uniform sampler2D u_tex; uniform vec2 u_scale; uniform float u_map;\n' +
+    'uniform sampler2D u_field; uniform float u_measured; uniform float u_span;\n' +
     'uniform vec2 u_turn; uniform float u_deg; uniform int u_count; uniform mat4 u_mats[8]; uniform vec4 u_rects[8];\n' +
     'uniform vec4 u_bino; uniform vec4 u_blind;\n' +
     'const float PI = 3.14159265;\n' +
@@ -356,7 +368,13 @@
     '  float c = cos(radians(el)); float tb = taper(el, u_bino.zw); float tg = taper(el, u_blind.zw);\n' +
     '  float nasalR = u_bino.x * tb; float nasalL = u_bino.y * tb;\n' +
     '  float backR = 180.0 - u_blind.y * tg; float backL = 180.0 - u_blind.x * tg;\n' +
-    '  bool right = az >= -nasalR && az <= backR; bool left = az <= nasalL && az >= -backL;\n' +
+    '  bool right; bool left; float sl = 1.0; float sr = 1.0; float wl = u_deg; float wr = u_deg;\n' +
+    '  if (u_measured > 0.5) { vec4 f = texture2D(u_field, vec2(az / 360.0 + 0.5, el / 180.0 + 0.5));\n' +
+    '    sl = (f.r * 255.0 - 128.0) * u_span / 127.0; sr = (f.a * 255.0 - 128.0) * u_span / 127.0;\n' +
+    (slopes ? '    wl = min(length(vec2(dFdx(sl), dFdy(sl))), 3.0 * u_deg);\n' +
+              '    wr = min(length(vec2(dFdx(sr), dFdy(sr))), 3.0 * u_deg);\n' : '') +
+    '    left = sl < 0.0; right = sr < 0.0;\n' +
+    '  } else { right = az >= -nasalR && az <= backR; left = az <= nasalL && az >= -backL; }\n' +
     '  vec3 col = vec3(0.0);\n' +
     '  if (right || left) { col = vec3(0.07, 0.08, 0.10);\n' +
     '    vec3 w = vec3(u_turn.x * d.x + u_turn.y * d.z, d.y, -u_turn.y * d.x + u_turn.x * d.z);\n' +
@@ -373,11 +391,41 @@
     '    fe = sqrt(aw + (1.0 - aw) * sq); fa = sqrt(1.0 - aw + aw * sq); }\n' +
     '  if (wrapped(el, 30.0) < 0.5 * lw * fe || (abs(el) < 80.0 && wrapped(az, 30.0) * c < 0.5 * lw * fa)) col = mix(col, vec3(1.0), 0.16);\n' +
     '  lw = lw * fa;\n' +
-    '  if (tb > 0.0 && (abs(az + nasalR) * c < lw || abs(az - nasalL) * c < lw)) col = vec3(0.769, 0.306, 0.322);\n' +
-    '  if (tg > 0.0 && abs(az - backR) * c < lw) col = vec3(0.333, 0.659, 0.408);\n' +
-    '  if (tg > 0.0 && abs(az + backL) * c < lw) col = vec3(0.298, 0.447, 0.690);\n' +
+    '  if (u_measured > 0.5) { bool el_ = abs(sl) < 1.2 * wl; bool er = abs(sr) < 1.2 * wr;\n' +
+    '    if ((el_ && right) || (er && left)) col = vec3(0.769, 0.306, 0.322);\n' +
+    '    if (er && !left) col = vec3(0.333, 0.659, 0.408);\n' +
+    '    if (el_ && !right) col = vec3(0.298, 0.447, 0.690);\n' +
+    '  } else {\n' +
+    '    if (tb > 0.0 && (abs(az + nasalR) * c < lw || abs(az - nasalL) * c < lw)) col = vec3(0.769, 0.306, 0.322);\n' +
+    '    if (tg > 0.0 && abs(az - backR) * c < lw) col = vec3(0.333, 0.659, 0.408);\n' +
+    '    if (tg > 0.0 && abs(az + backL) * c < lw) col = vec3(0.298, 0.447, 0.690); }\n' +
     '  gl_FragColor = vec4(col, 1.0); }',
-    ['a_pos', 'u_tex', 'u_scale', 'u_map', 'u_turn', 'u_deg', 'u_count', 'u_mats[0]', 'u_rects[0]', 'u_bino', 'u_blind']);
+    ['a_pos', 'u_tex', 'u_scale', 'u_map', 'u_turn', 'u_deg', 'u_count', 'u_mats[0]', 'u_rects[0]', 'u_bino', 'u_blind',
+     'u_field', 'u_measured', 'u_span']);
+
+  // the table of the measured field of view, from the computer: a picture
+  // of all directions, azimuths across (they wrap around) and elevations up
+  function loadEyeField(info) {
+    state.eyeField = null;
+    fetch('/eyefield.bin' + location.search).then(function (answer) {
+      if (!answer.ok) throw new Error(answer.status);
+      return answer.arrayBuffer();
+    }).then(function (data) {
+      const bytes = new Uint8Array(data);
+      if (bytes.length !== info.cols * info.rows * 2) return;
+      const texture = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE_ALPHA, info.cols, info.rows, 0, gl.LUMINANCE_ALPHA, gl.UNSIGNED_BYTE, bytes);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      state.eyeField = {texture: texture, span: info.span};
+    }).catch(function () {});      // without it the outlines are those of the angles
+  }
   let eyeTarget = null;
 
   // a picture to draw into, of this size
@@ -449,7 +497,15 @@
     gl.uniform4fv(eye['u_rects[0]'], rects);
     gl.uniform4f(eye.u_bino, field.binocular_left, field.binocular_right, field.binocular_up, field.binocular_down);
     gl.uniform4f(eye.u_blind, field.blind_left, field.blind_right, field.blind_up, field.blind_down);
+    const table = state.eye.table && state.eyeField ? state.eyeField : null;
+    gl.uniform1f(eye.u_measured, table ? 1 : 0);
+    gl.uniform1f(eye.u_span, table ? table.span : 1);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, table ? table.texture : null);
+    gl.uniform1i(eye.u_field, 1);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, null);
     state.eyeHeading = heading;
   }
@@ -979,6 +1035,7 @@
       state.shade = msg.shade || null;
       if (msg.colors) state.colors = msg.colors;
       state.eye = msg.eye || null;
+      if (preview && state.eye && state.eye.table) loadEyeField(state.eye.table);
       state.shape = msg.shape || null;
       state.codes = msg.codes;
     } else if (msg.type === 'scene') {

@@ -227,10 +227,15 @@ scale_x = 1
 
 [eyes]
 # The field of view of the fly, for the preview: v in the preview goes
-# from the picture of the screen to what the fly sees of it. In degrees,
-# left and right as the fly has them. Read off two renderings of the
-# ommatidia of a fly with their viewing directions (2026-12-31, see
-# holocore/eyes.py).
+# from the picture of the screen to what the fly sees of it.
+# shape = measured: the outlines of holocore/eye_field.npz, which were
+# made from the optical axes of the ommatidia of a fly (see
+# holocore/eyes.py, and python -m holocore.eyes for what it holds).
+# shape = simple: outlines from the angles below.
+shape = measured
+# The angles of the simple shape, in degrees, left and right as the fly
+# has them. Read off two renderings of the same ommatidia with their
+# axes drawn as rays (2026-12-31).
 # How far the right eye sees to the left of straight ahead, at the
 # horizon, and the left eye to the right: between them both eyes see.
 binocular_left = 17
@@ -1149,6 +1154,30 @@ class Show():
         return scene_items(self.stimuli)
 
 
+def eye_message(field, screen):
+    """What a page needs for a preview of what the fly sees: the field
+    of view of its eyes, where each view of the screen looks, and the
+    size of the table of the measured field (the page asks for its
+    numbers at /eyefield.bin: see eye_table)."""
+    tab = eyes.measured(field)
+    return {'field': field,
+            'views': [{'rect': view['rect'], 'matrix': view['matrix'].T.ravel().tolist()}
+                      for view in screen_views(screen)],
+            'table': None if tab is None else {'rows': int(tab['signed'].shape[1]), 'cols': int(tab['signed'].shape[2]),
+                                               'span': float(tab['span'])}}
+
+
+def eye_table(field):
+    """The measured field of view as a page takes it: two bytes for
+    each direction of its grid, the distance to the outline of the left
+    and of the right eye, in rows from straight down (see
+    holocore.eyes.table). None for a field that is drawn from angles."""
+    tab = eyes.measured(field)
+    if tab is None:
+        return None
+    return np.ascontiguousarray(np.moveaxis(tab['signed'], 0, -1)).tobytes()
+
+
 def grating_of(args):
     """The grating of a patch for the page, from what its description
     says: as holocore.stimuli.Grating has them, cycles in a radian, and
@@ -1362,6 +1391,12 @@ class Handler(socketserver.BaseRequestHandler):
                 sock.settimeout(None)
                 self.talk(hub, args.get('screen', ''), 'preview' in args)
                 return
+            if path == '/eyefield.bin':
+                # the measured field of view of the fly, for a preview of what it sees
+                body = eye_table(getattr(hub, 'field', None) or hub.settings.get('eyes', eyes.FIELD))
+                if body is None:
+                    return self.answer(404, b'the field of view is drawn from its angles', 'text/plain')
+                return self.answer(200, body, 'application/octet-stream')
             # what a playback answers itself: the frames of its recording
             own = hub.respond(path, args) if hasattr(hub, 'respond') else None
             if own is not None:
@@ -1530,9 +1565,7 @@ class Hub():
                          'shade': screen_shade(screens[screen]),
                          'colors': screens[screen].get('colors', COLOR_DEFAULTS),
                          # for a preview of what the fly sees: where each view looks, and the field of its eyes
-                         'eye': {'field': self.settings.get('eyes', eyes.FIELD),
-                                 'views': [{'rect': view['rect'], 'matrix': view['matrix'].T.ravel().tolist()}
-                                           for view in screen_views(screens[screen])]},
+                         'eye': eye_message(self.settings.get('eyes', eyes.FIELD), screens[screen]),
                          'views': [view['name'] for view in screen_views(screens[screen])],
                          'rate': self.rate, 'codes': {'sample': SAMPLE, 'frames': FRAMES}})
             if self.scene_msg is not None:
@@ -2583,9 +2616,7 @@ class Playback():
         client.send(clean({'type': 'hello', 'id': client.number, 'screen': name, 'time': provenance.clock(),
                            'preview': True, 'shape': screen_shape(screen), 'display': self.settings['display'],
                            'patch': screen_patch(screen, self.settings['patch']), 'shade': None, 'colors': colors,
-                           'eye': {'field': self.field,
-                                   'views': [{'rect': view['rect'], 'matrix': view['matrix'].T.ravel().tolist()}
-                                             for view in screen_views(screen)]},
+                           'eye': eye_message(self.field, screen),
                            'views': [view['name'] for view in screen_views(screen)],
                            'rate': rec['about']['freq'], 'codes': {'sample': SAMPLE, 'frames': FRAMES}}))
         scene = dict(rec['scene'])

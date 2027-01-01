@@ -57,5 +57,5 @@ rig = ["holocore[stimulus,gui]"]
 packages = ["holocore"]
 
 [tool.setuptools.package-data]
-# the page of run_web.py
-holocore = ["web_client/*"]
+# the page of run_web.py, and the field of view of the fly (holocore/eyes.py)
+holocore = ["web_client/*", "eye_field.npz"]
