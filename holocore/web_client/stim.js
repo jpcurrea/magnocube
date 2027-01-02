@@ -946,7 +946,54 @@
     state.socket.send(out.buffer);
   }
 
+  // ---- the menu of a preview on the computer: which of red, green and blue
+  // the screen uses, for the stimulus and for the patch of the photodiode.
+  // A tick asks the computer, and the ticks then follow what it answers, so
+  // they always show what the screen has. Not while an experiment runs
+  const colorBox = document.getElementById('colors');
+  const colorNote = document.getElementById('colornote');
+  const keepButton = document.getElementById('keepcolors');
+
+  function showColors() {
+    const running = !!state.scene;
+    colorBox.classList.toggle('hidden', !preview || !state.controls || !state.connected);
+    for (const box of colorBox.querySelectorAll('input')) {
+      box.checked = state.colors[box.dataset.of].indexOf(box.dataset.letter) >= 0;
+      box.disabled = running;
+      box.parentNode.classList.toggle('off', running);
+    }
+    keepButton.disabled = running;
+    if (running) colorNote.textContent = 'set between experiments';
+    else if (colorNote.textContent === 'set between experiments') colorNote.textContent = '';
+  }
+
+  colorBox.addEventListener('change', function (event) {
+    const of = event.target.dataset.of;
+    if (!of || !state.connected) return;
+    let letters = '';
+    for (const box of colorBox.querySelectorAll('input')) {
+      if (box.dataset.of === of && box.checked) letters += box.dataset.letter;
+    }
+    if (!letters) {
+      // a screen with no colour at all shows nothing
+      event.target.checked = true;
+      colorNote.textContent = 'one colour at least';
+      return;
+    }
+    colorNote.textContent = '';
+    // shown at once; the answer of the computer then says what the screen has
+    state.colors = Object.assign({}, state.colors);
+    state.colors[of] = letters;
+    const msg = {type: 'colors'};
+    msg[of] = letters;
+    state.socket.send(JSON.stringify(msg));
+  });
+  keepButton.addEventListener('click', function () {
+    if (state.connected) state.socket.send(JSON.stringify({type: 'keep_colors'}));
+  });
+
   function showStatus() {
+    showColors();
     const running = !!state.scene && !debug;
     // the button comes back when nothing runs and the page is not in full screen
     fullButton.classList.toggle('hidden', preview || running || state.fullGone || !!document.fullscreenElement);
@@ -1034,6 +1081,7 @@
       state.patch = msg.patch;
       state.shade = msg.shade || null;
       if (msg.colors) state.colors = msg.colors;
+      state.controls = !!msg.controls;
       state.eye = msg.eye || null;
       if (preview && state.eye && state.eye.table) loadEyeField(state.eye.table);
       state.shape = msg.shape || null;
@@ -1069,6 +1117,9 @@
       state.colors = msg.colors;
       info();
       showStatus();
+    } else if (msg.type === 'note') {
+      // how what the menu asked for went
+      colorNote.textContent = msg.text || '';
     } else if (msg.type === 'flash') {
       state.flashLeft = msg.frames || 1;
       state.flashes += 1;
@@ -1288,7 +1339,7 @@
     if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
   }
   document.body.addEventListener('click', function (event) {
-    if (event.target === fullButton || playBox.contains(event.target)) return;
+    if (event.target === fullButton || playBox.contains(event.target) || colorBox.contains(event.target)) return;
     // A tap of a finger on a page that is not in full screen puts it there,
     // also while an experiment runs: a browser lets a page fill the screen
     // only when it is touched, so this is also how the computer does it

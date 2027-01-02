@@ -284,6 +284,54 @@ def check_colors(colors, where='the colours of a screen'):
     return out
 
 
+def keep_colors(fn, screen, colors):
+    """Write the colours of a screen into the settings file, as the
+    lines channels and patch_channels of its section, so that the next
+    start has them. The rest of the file stays as it is: a line that
+    is there is changed, one that is commented out (as in a new file)
+    is put to use, and otherwise the lines go to the end of the section.
+
+    Parameters
+    ----------
+    fn : str
+        The settings file, like web.config.
+    screen : str
+        The name of the screen: its section is [screen NAME].
+    colors : dict
+        channels and patch_channels, as 'rgb', 'gb'...
+    """
+    colors = check_colors(colors)
+    with open(fn, 'r', encoding='utf-8', newline='') as file:
+        text = file.read()
+    ending = '\r\n' if '\r\n' in text else '\n'
+    lines = text.split(ending)
+    starts = [num for num, line in enumerate(lines)
+              if re.match(r'\[\s*screen\s+' + re.escape(screen) + r'\s*\]\s*$', line.strip(), re.IGNORECASE)]
+    if not starts:
+        raise ValueError(f"{fn} has no section [screen {screen}] to write the colours into")
+    first = starts[0] + 1
+    last = next((num for num in range(first, len(lines)) if lines[num].lstrip().startswith('[')), len(lines))
+    for key in COLOR_DEFAULTS:
+        line = f"{key} = {colors[key]}"
+        used = [num for num in range(first, last) if re.match(rf'\s*{key}\s*[=:]', lines[num])]
+        spare = [num for num in range(first, last) if re.match(rf'\s*[#;]\s*{key}\s*=\s*[rgb, ]+$', lines[num])]
+        if used or spare:
+            lines[(used or spare)[0]] = line
+        else:
+            # after the last line of the section that says something
+            at = max((num for num in range(first, last) if lines[num].strip()), default=first - 1) + 1
+            lines.insert(at, line)
+            last += 1
+    with open(fn, 'w', encoding='utf-8', newline='') as file:
+        file.write(ending.join(lines))
+
+
+def on_this_computer(address):
+    """Whether a page was opened on the computer that runs the program."""
+    host = str(address[0]) if address else ''
+    return host.startswith('127.') or host in ('::1', '::ffff:127.0.0.1', 'localhost')
+
+
 # what a screen has for its own brightness, when its section says nothing
 SHADE_DEFAULTS = {'skew_power': 0., 'skew_angle': 45., 'crease_depth': 0., 'crease_width': .01, 'crease_at': .5}
 
@@ -1468,6 +1516,9 @@ class Hub():
         experiments that have them among their devices.
     """
 
+    # the settings file, for the menu of a preview that writes the colours of a screen into it
+    config_fn = None
+
     def __init__(self, camera, settings, shows, data_dir, randomize=True, video=True, daq=None, multiplexer=None):
         self.camera, self.settings, self.shows = camera, settings, shows
         self.data_dir, self.randomize, self.video = data_dir, randomize, video
@@ -1564,6 +1615,8 @@ class Hub():
             (self.viewers if viewer else self.clients).append(client)
             client.send({'type': 'hello', 'id': client.number, 'screen': screen, 'time': provenance.clock(),
                          'preview': viewer, 'shape': screen_shape(screens[screen]),
+                         # a preview on this computer has a menu for the colours of its screen
+                         'controls': bool(viewer and on_this_computer(address)),
                          'display': self.settings['display'],
                          'patch': screen_patch(screens[screen], self.settings['patch']),
                          'shade': screen_shade(screens[screen]),
@@ -1624,6 +1677,9 @@ class Hub():
         # but, in a try, that it has built the scene (the try waits for that)
         if client.viewer and kind == 'ready' and self.with_viewers:
             client.ready = int(msg.get('run', -1))
+        # and what the menu of a preview on this computer asks for
+        if client.viewer and kind in ('colors', 'keep_colors'):
+            self.menu(client, msg)
         if client.viewer and kind != 'ping':
             return
         if kind == 'ping':
@@ -1641,6 +1697,34 @@ class Hub():
             client.done = (int(msg.get('run', -1)), int(msg.get('row', -1)))
         elif kind == 'error':
             print(f"web         - page {client.number} has a problem: {str(msg.get('text'))[:300]}")
+
+    def menu(self, client, msg):
+        """What the menu of a preview asks for: other colours for its
+        screen ('colors', with channels, patch_channels or both), or
+        those that it has now written into the settings file
+        ('keep_colors'). Only a preview on this computer is heard. It
+        is told in a note how it went, and what the screen has now."""
+        if not on_this_computer(client.address):
+            return
+        screen = self.settings['screens'][client.screen]
+        try:
+            if msg.get('type') == 'colors':
+                changes = {key: msg[key] for key in COLOR_DEFAULTS if key in msg}
+                done = self.set_colors(changes, screens=[client.screen]) if changes else True
+                note = '' if done else 'an experiment is running: the colours are set between experiments'
+            elif self.config_fn is None:
+                note = 'there is no settings file to write them into'
+            else:
+                colors = screen.get('colors', COLOR_DEFAULTS)
+                keep_colors(self.config_fn, client.screen, colors)
+                note = f"saved in {os.path.basename(self.config_fn)}"
+                print(f"web         - colours of screen {client.screen} written into {self.config_fn}: the stimulus "
+                      f"in {colors['channels']}, the patch in {colors['patch_channels']}")
+        except (ValueError, OSError) as err:
+            note = str(err)
+        # what the screen has now, so that the ticks of the menu are right whatever happened
+        client.send({'type': 'colors', 'colors': screen.get('colors', COLOR_DEFAULTS)})
+        client.send({'type': 'note', 'text': note})
 
     def got_binary(self, client, data):
         if client.viewer:
@@ -1926,7 +2010,7 @@ class Hub():
                     print(f"              {key} = {new[name][key]:g}")
         return True
 
-    def set_colors(self, changes):
+    def set_colors(self, changes, screens=None):
         """Change which of red, green and blue the screens use that
         pages are on now (the first screen with no page), and show it
         on those pages and their previews at once. Not while an
@@ -1939,6 +2023,9 @@ class Hub():
             channels (the stimulus) and patch_channels (the patch of
             the photodiode), either or both, as 'rgb', 'gb'... An
             empty one changes nothing and only says what is set.
+        screens : list of str, default=None
+            The names of the screens to change, in place of those that
+            pages are on.
 
         Returns
         -------
@@ -1949,8 +2036,9 @@ class Hub():
             if self.scene_msg is not None:
                 print("web         - an experiment is running: the colours of a screen are set between experiments")
                 return False
-            screens = self.settings['screens']
-            names = [name for name in screens if any(client.screen == name for client in self.clients)]
+            names, screens = screens, self.settings['screens']
+            if names is None:
+                names = [name for name in screens if any(client.screen == name for client in self.clients)]
             if not names:
                 names = [next(iter(screens))]
             new = {name: check_colors({**screens[name].get('colors', COLOR_DEFAULTS), **changes}) for name in names}
@@ -2898,6 +2986,7 @@ def main(argv=None):
     camera.capture_start()
     hub = Hub(camera, settings, shows, os.path.abspath(args.data), randomize=not args.no_randomize,
               video=not args.no_video, daq=daq, multiplexer=multiplexer)
+    hub.config_fn = os.path.abspath(args.config)
     try:
         hub.serve()
     except OSError as err:
@@ -2972,7 +3061,7 @@ def main(argv=None):
             print("to make the brightness of the screen even: s POWER [ANGLE] for its slant, "
                   "c DEPTH [WIDTH [AT]] for the crease (s or c alone says what is set)")
             print("which of red, green and blue the screen uses: ch STIMULUS [PATCH], as in  ch gb  or  "
-                  "ch b rgb  (ch alone says what is set)")
+                  "ch b rgb  (ch alone says what is set), or the colours menu of the preview")
             print("p opens the preview in the browser of this computer (p fly: what the fly sees of the screen, as a "
                   "map of all directions; p fisheye: the same as a fisheye), "
                   "full puts the page of a phone on the USB cable in full screen")

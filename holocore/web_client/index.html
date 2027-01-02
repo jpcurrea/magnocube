@@ -23,13 +23,31 @@
   #playline { margin: 4px 8px 0 8px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
   #playline button, #playline select { font: 13px sans-serif; color: #ddd; background: #333;
                                        border: 1px solid #666; border-radius: 3px; padding: 2px 8px; margin-right: 6px; }
-  .hidden, #play.hidden { display: none; }
+  /* the menu of a preview on the computer: which of red, green and blue the screen uses */
+  #colors { position: fixed; right: 8px; top: 8px; padding: 4px 8px; color: #ddd; background: rgba(0, 0, 0, .75);
+            border: 1px solid #666; border-radius: 4px; font: 13px sans-serif; user-select: none; }
+  #colors summary { cursor: pointer; }
+  #colors .row { margin-top: 6px; white-space: nowrap; }
+  #colors .row span { display: inline-block; width: 5.5em; color: #aaa; }
+  #colors label { margin-right: 10px; }
+  #colors button { font: 13px sans-serif; color: #ddd; background: #333; border: 1px solid #666; border-radius: 3px;
+                   padding: 2px 8px; }
+  #colors :disabled, #colors label.off { opacity: .45; }
+  #colornote { margin-top: 6px; max-width: 19em; color: #9c9; white-space: normal; }
+  .hidden, #play.hidden, #colors.hidden { display: none; }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
 <pre id="status">connecting</pre>
 <button id="full">full screen</button>
+<details id="colors" class="hidden">
+<summary>colours</summary>
+<div class="row"><span>stimulus</span><label><input type="checkbox" data-of="channels" data-letter="r"> red</label><label><input type="checkbox" data-of="channels" data-letter="g"> green</label><label><input type="checkbox" data-of="channels" data-letter="b"> blue</label></div>
+<div class="row"><span>patch</span><label><input type="checkbox" data-of="patch_channels" data-letter="r"> red</label><label><input type="checkbox" data-of="patch_channels" data-letter="g"> green</label><label><input type="checkbox" data-of="patch_channels" data-letter="b"> blue</label></div>
+<div class="row"><button id="keepcolors">save in the settings file</button></div>
+<div id="colornote"></div>
+</details>
 <div id="play" class="hidden">
 <canvas id="bar"></canvas>
 <div id="playline"><button id="playbutton">play</button><select id="speed"></select><span id="playtext"></span></div>

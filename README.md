@@ -2452,8 +2452,22 @@ What to know before trusting it:
 
 #### The colours of the screen
 
-Which of red, green and blue a screen uses is set like its brightness: two
-lines under its `[screen ...]` in the settings file, or `ch` at the prompt.
+Which of red, green and blue a screen uses is set in three ways: with the
+`colours` menu of the preview, with two lines under its `[screen ...]` in
+the settings file, or with `ch` at the prompt.
+
+**The menu.** The preview (`p` at the prompt) has `colours` at its top
+right. It opens to a tick for each of red, green and blue, in one row for
+the stimulus and one for the patch of the photodiode. A tick changes the
+page of the phone and every preview of that screen at once; the last tick
+of a row stays, since a screen with no colour shows nothing. `save in the
+settings file` writes the two lines below into the section of that screen
+in `web.config`, so that the next start has them; without it the choice
+lasts until the program ends. The ticks are gray while an experiment runs.
+Only a preview that is open on this computer has the menu: the page of the
+phone has none, and neither has a recording that is played back.
+
+**The settings file.**
 
 ```
 channels = gb
@@ -2474,8 +2488,9 @@ lines of its own, uses `channels` and `ref_channels` of that file. So one
 file can say it for the window of the rig and for the page.
 
 Checked in a browser on this computer (no red anywhere in the picture, the
-other two unchanged, the patch in its own colour) and in the window of
-`run_magno.py`. Not looked at on the phone or the projector.
+other two unchanged, the patch in its own colour; the menu with a page and
+a preview side by side) and in the window of `run_magno.py`. Not looked at
+on the phone or the projector.
 
 #### What a description can hold
 

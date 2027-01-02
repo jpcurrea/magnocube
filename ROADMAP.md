@@ -214,10 +214,12 @@ text of the settings file that it writes (`web.config`), and one in
   and `ref_channels` under `[screen]` of a viewport config file for the
   window of the rig; `channels` and `patch_channels` under a `[screen ...]`
   of `web.config`, or `ch` at the prompt, for the page. Stored with every
-  run. To do: look at it on the projector and on the phone. Not built: a
-  choice for one experiment or one stimulus (a description still says its
-  colours as gray values), and an entry in the display menu of
-  `run_gui.py`.
+  run. Since 2027-01-01 the preview of the page has a `colours` menu with
+  a tick for each of red, green and blue (the stimulus, and the patch),
+  and a button that writes the choice into `web.config`. To do: look at
+  it on the projector and on the phone. Not built: a choice for one
+  experiment or one stimulus (a description still says its colours as gray
+  values), and an entry in the display menu of `run_gui.py`.
 - [ ] **The brightness of the phone screen** (built on 2026-12-30, after
   the fold looked lighter and the slanted parts dimmer): the page can dim
   a band along the crease and even out the falloff with the slant ("The
