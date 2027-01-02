@@ -26,8 +26,9 @@ of the camera, and tells the page what to draw: the page only draws.
 What it does and does not do
 ----------------------------
 It draws what a description can hold: cylinders with every kind of
-pattern (also your own kinds) in any colour, clouds of points, spots
-and grating patches. A test can give each stimulus all that
+pattern (also your own kinds) in any colour, clouds of points, spots,
+grating patches and gratings on a sphere (with a random sequence of
+them, a subspace). A test can give each stimulus all that
 holocore.build.motion has but a wingbeat gain: a gain, a velocity
 with a delay, a start, a wave, the travel of points (thrust, slip,
 lift, direction, relative, pitch and roll), a blur and a contrast for
@@ -822,6 +823,55 @@ def patch_verts(dist=1.):
     return verts, coords
 
 
+def sphere_verts(dist=1., rows=12, cols=24):
+    """The corners of a sphere about the fly, as triangles (three
+    corners each), for a stimulus that is painted by the direction
+    from the fly, like the gratings of a sphere."""
+    rise = np.linspace(-np.pi / 2, np.pi / 2, int(rows) + 1)
+    turn = np.linspace(0, 2 * np.pi, int(cols) + 1)
+
+    def corner(i, j):
+        return [dist * np.cos(rise[i]) * np.sin(turn[j]), dist * np.sin(rise[i]), -dist * np.cos(rise[i]) * np.cos(turn[j])]
+    out = []
+    for i in range(int(rows)):
+        for j in range(int(cols)):
+            a, b, c, d = corner(i, j), corner(i, j + 1), corner(i + 1, j + 1), corner(i + 1, j)
+            out += [a, b, c, a, c, d]
+    return np.array(out, dtype='f4')
+
+
+def sphere_grating(args):
+    """The grating of a sphere for the page, from what its description
+    says: cycles in a radian, and radians."""
+    window = args.get('window')
+    return {'sf': 1. / np.radians(float(args.get('wavelength', 20.))), 'tf': float(args.get('tf', 0.)),
+            'contrast': float(args.get('contrast', 1.)),
+            'orientation': float(np.radians(args.get('orientation', 0.))),
+            'phase': float(np.radians(args.get('phase', 0.))),
+            'window': float(np.radians(window)) if window else 0.}
+
+
+# the kinds that have a place (an azimuth and an elevation), and the numbers
+# that the page reports of each kind for a frame, after its angle and shown
+PLACED = ('spot', 'patch', 'sphere')
+
+
+def stimulus_columns(name, kind):
+    """The names of the numbers that a page reports of a stimulus for
+    a frame. A sphere: its elevation, the grating that it shows
+    (its number in the set of its subspace, -1 for its own), and the
+    cycles a degree, the orientation and the phase of that grating
+    (radians)."""
+    cols = [f"{name}_angle", f"{name}_shown"]
+    if kind == 'points':
+        return cols + [f"{name}_x", f"{name}_y", f"{name}_z", f"{name}_pitch", f"{name}_roll"]
+    if kind == 'sphere':
+        return cols + [f"{name}_rise", f"{name}_image", f"{name}_sf", f"{name}_orientation", f"{name}_phase"]
+    if kind in PLACED:
+        return cols + [f"{name}_rise"]
+    return cols + [f"{name}_contrast"]
+
+
 def numbers(values):
     """An array as a list that json takes, without the digits that nobody sees."""
     return np.round(np.asarray(values, dtype=float), 6).tolist()
@@ -975,8 +1025,24 @@ class Show():
                                       'grating': grating_of(args), 'args': args,
                                       'kept': np.array([wavelength, args.get('tf', 1.), args.get('contrast', 1.),
                                                         args.get('orientation', 0.)], dtype=float)}
+            elif kind == 'sphere':
+                gain = float(stim.pop('gain', build.OPEN))
+                args = {key: stim.pop(key) for key in ('wavelength', 'orientation', 'phase', 'contrast', 'tf',
+                                                       'window', 'dist') if key in stim}
+                if stim:
+                    raise ValueError(f"{name}: a sphere has no {', '.join(sorted(stim))}")
+                wavelength, contrast = float(args.get('wavelength', 20.)), float(args.get('contrast', 1.))
+                if not wavelength > 0:
+                    raise ValueError("the wavelength of a sphere is more than 0")
+                if not 0 <= contrast <= 1:
+                    raise ValueError("the contrast of a sphere is from 0 to 1")
+                self.stimuli[name] = {'kind': 'sphere', 'gain': gain, 'order': 0,
+                                      'verts': sphere_verts(float(args.get('dist', 1.))),
+                                      'grating': sphere_grating(args), 'args': args,
+                                      'kept': np.array([wavelength, args.get('orientation', 0.), args.get('phase', 0.),
+                                                        contrast, args.get('tf', 0.)], dtype=float)}
             else:
-                raise ValueError(f"{name}: a page can draw a cylinder, points, a spot and a patch, and not a {kind!r}. "
+                raise ValueError(f"{name}: a page can draw a cylinder, points, a spot, a patch and a sphere, and not a {kind!r}. "
                                  f"Kinds of stimulus of your own are made of pyglet, which a browser does not have")
         # ---- the triggers
         self.triggers = {}
@@ -1046,17 +1112,21 @@ class Show():
                 odor = build.two(odor, 'odor')
         shown = {name: build.as_motion(dict(what['motions'][name]), self.stimuli[name]['gain'])
                  for name in names if name in what['motions']}
-        if isinstance(light, str) and (light not in shown or shown[light]['wave'] is None):
-            raise ValueError(f"the light follows {light!r}, which has to be a stimulus of this test with a wave")
+        if isinstance(light, str) and (light not in shown or (shown[light]['wave'] is None
+                                                               and shown[light]['subspace'] is None)):
+            raise ValueError(f"the light follows {light!r}, which has to be a stimulus of this test with a wave "
+                             f"or a subspace")
         for name, mot in shown.items():
             kind = self.stimuli[name]['kind']
             if (build.travel(mot) is not None or mot['pitch'] or mot['roll']) and kind != 'points':
                 raise ValueError(f"{name} cannot have a thrust, a slip, a lift, a pitch or a roll: "
                                  f"only points move past the fly")
             if ((mot['azimuth'] or mot['elevation'] or mot['jitter'] is not None or mot['path'] is not None)
-                    and kind not in ('spot', 'patch')):
+                    and kind not in PLACED):
                 raise ValueError(f"{name} cannot have an azimuth, an elevation, a jitter or a path: "
                                  f"only a spot has a place")
+            if mot['subspace'] is not None and kind != 'sphere':
+                raise ValueError(f"{name} cannot have a subspace: only a sphere of gratings has one")
             if mot['jitter'] is not None and mot['path'] is not None:
                 raise ValueError(f"{name} has a jitter and a path: take one of them out")
             if (mot['blur'] or mot['contrast'] != 1) and kind != 'cylinder':
@@ -1072,14 +1142,15 @@ class Show():
         # how long it lasts: so many frames at the rate of the description
         once = isinstance(duration, str)
         if once:
-            if duration not in ('jitter', 'path', 'light'):
-                raise ValueError(f"a duration is a number of seconds, 'jitter', 'path' or 'light', and not {duration!r}")
+            if duration not in ('jitter', 'path', 'light', 'subspace'):
+                raise ValueError(f"a duration is a number of seconds, 'jitter', 'path', 'light' or 'subspace', "
+                                 f"and not {duration!r}")
             if duration == 'light':
                 if not isinstance(light, build.Sequence):
                     raise ValueError("a test with the duration \"light\" needs a light that is a sequence")
                 frames = light.frames(freq)
             else:
-                rounds = [(mot['jitter'].frames if duration == 'jitter' else mot['path'].frames(freq))
+                rounds = [(mot['path'].frames(freq) if duration == 'path' else mot[duration].frames)
                           for mot in shown.values() if mot[duration] is not None]
                 if not rounds:
                     raise ValueError(f"a test with the duration {duration!r} needs a stimulus with a {duration}")
@@ -1088,7 +1159,8 @@ class Show():
         else:
             seconds = float(duration)
             if not np.isfinite(seconds) or seconds <= 0:
-                raise ValueError("on a page a test has a length: a number of seconds, 'jitter', 'path' or 'light'")
+                raise ValueError("on a page a test has a length: a number of seconds, 'jitter', 'path', 'light' "
+                                 "or 'subspace'")
             frames = max(int(round(seconds * freq)), 1)
         # ---- the changes that a trigger sets off
         rules = []
@@ -1127,7 +1199,15 @@ class Show():
                 item['angles'] = numbers(np.radians(mot['wave'].values(freq, frames)))
                 if mot['wave'].params['kind'] in ('steps', 'walk'):
                     item['by'] = 'frame'
-            if stim['kind'] in ('spot', 'patch'):
+            if mot['subspace'] is not None:
+                # the set of gratings (cycles a radian, and radians), and which of them each step shows
+                table = np.array(mot['subspace'].images, dtype=float)
+                table[:, 0] *= 180. / np.pi
+                table[:, 1:] = np.radians(table[:, 1:])
+                item['images'] = {'table': numbers(table.ravel()), 'order': mot['subspace'].order.tolist(),
+                                  'hold': int(mot['subspace'].hold)}
+                item['by'] = 'frame'
+            if stim['kind'] in PLACED:
                 if mot['path'] is not None:
                     turns, rises = mot['path'].path(freq)
                     turns, rises = turns + mot['azimuth'], rises + mot['elevation']
@@ -1166,6 +1246,10 @@ class Show():
         if dev:
             if isinstance(light, build.Sequence):
                 lit = {'levels': numbers(light.values(freq, frames))}
+            elif isinstance(light, str) and shown[light]['subspace'] is not None:
+                # on for one grating and off for the next, so that it turns with every new one
+                sub = shown[light]['subspace']
+                lit = {'levels': numbers(np.repeat(np.arange(len(sub.order)) % 2 == 0, sub.hold))}
             elif isinstance(light, str):
                 # on for a step one way, off for a step the other
                 lit = {'levels': numbers(shown[light]['wave'].steps(freq, frames) > 0)}
@@ -1188,13 +1272,7 @@ class Show():
         """The names of the numbers that the page reports for a frame."""
         cols = list(FRAME_COLUMNS)
         for name, stim in self.stimuli.items():
-            cols += [f"{name}_angle", f"{name}_shown"]
-            if stim['kind'] == 'points':
-                cols += [f"{name}_x", f"{name}_y", f"{name}_z", f"{name}_pitch", f"{name}_roll"]
-            elif stim['kind'] in ('spot', 'patch'):
-                cols += [f"{name}_rise"]
-            else:
-                cols += [f"{name}_contrast"]
+            cols += stimulus_columns(name, stim['kind'])
         return cols
 
     def scene(self):
@@ -1253,6 +1331,8 @@ def scene_items(stimuli):
             item.update(size=stim['size'], color=stim['color'])
         elif stim['kind'] == 'spot':
             item.update(color=stim['color'])
+        elif stim['kind'] == 'sphere':
+            item.update(grating=stim['grating'])
         else:
             item.update(coords=stim['coords'].astype(float).ravel().tolist(), grating=stim['grating'])
         out.append(item)
@@ -2532,6 +2612,8 @@ def stored_stimuli(file, spec):
             elif kind == 'patch':
                 stim['coords'] = patch_verts(float(args.get('dist', 1.)))[1]
                 stim['grating'] = grating_of(args)
+            elif kind == 'sphere':
+                stim['grating'] = sphere_grating(args)
         out[name] = stim
     return out
 
@@ -2597,9 +2679,7 @@ def recording(fn, page=None):
         stimuli = stored_stimuli(file, spec)
         want = list(FRAME_COLUMNS)
         for name, stim in stimuli.items():
-            want += [f"{name}_angle", f"{name}_shown"]
-            want += ([f"{name}_x", f"{name}_y", f"{name}_z", f"{name}_pitch", f"{name}_roll"] if stim['kind'] == 'points'
-                     else [f"{name}_rise"] if stim['kind'] in ('spot', 'patch') else [f"{name}_contrast"])
+            want += stimulus_columns(name, stim['kind'])
         if columns != want or rows.ndim != 2 or rows.shape[1] != len(columns):
             raise ValueError(f"{fn}: the frames of page {page} are not in the columns that its stimuli have, "
                              f"so they cannot be drawn again")

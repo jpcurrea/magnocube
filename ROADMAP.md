@@ -199,6 +199,26 @@ text of the settings file that it writes (`web.config`), and one in
   reported: the screen, or what the fly saw of it as a map or a fisheye,
   with a band to move through the tests. Not built: the video of the fly
   and the heading plots next to it, for runs with a camera.
+- [ ] **Receptive fields with gratings: a subspace** (built on
+  2027-01-01, for the phone): a stimulus of the kind `sphere`, a sine
+  grating painted by the direction from the fly so that a cycle is as
+  many degrees everywhere, and `subspace` in a test, which shows another
+  grating of a set every few frames in a random order from a seed
+  (`build.subspace`, after Ringach, Sapiro and Shapley 1997; the set is
+  a square grid of frequencies that fit a window, at right angles over
+  it). `web_experiments/subspace_gratings.json` is the experiment: 224
+  gratings up to 0.2 cycles a degree, 50 times each in about 3 minutes.
+  The builder has the boxes for both, and `try` shows it. The frames in
+  the data file say which grating each showed; "Receptive fields with
+  gratings" in the README has the few lines that work the field out.
+  To do, on the phone: look at it, and check with the photodiode that
+  the patch turns with every grating at 120 Hz. To decide: the window
+  (30 degrees) and the highest frequency (0.2) for the cells in
+  question, and `hold` for the recording (2 frames suits
+  electrophysiology; imaging needs as long as one of its samples). Not
+  built: the sphere in the window of the rig (a script with one says so
+  when it is loaded), and a function that takes a recording and gives
+  the fields.
 - [ ] **Trying an experiment for the phone, without the phone** (built on
   2026-12-31): with `phone` as the set of devices, `try` in the builder
   window runs `python run_web.py description.json --try`. The browser of

@@ -2102,7 +2102,8 @@ The experiments are descriptions: the json files that `holocore.build`
 reads and that the builder window (`run_gui.py --build`) writes. Those
 in `web_experiments` are for the phone: three examples
 (`revolving_bar.json`, `saccade_gain.json`, `starfield.json`) and
-`spot_lattice_phone.json`. A description that you save into that folder
+`spot_lattice_phone.json` and `subspace_gratings.json` (see "Receptive
+fields with gratings: a subspace" below). A description that you save into that folder
 is in the list the next time a batch file is started.
 
 | option | what it does |
@@ -2492,6 +2493,139 @@ other two unchanged, the patch in its own colour; the menu with a page and
 a preview side by side) and in the window of `run_magno.py`. Not looked at
 on the phone or the projector.
 
+#### Receptive fields with gratings: a subspace
+
+`web_experiments/subspace_gratings.json` maps receptive fields in space
+and time by reverse correlation with gratings (the subspace method of
+Ringach, Sapiro and Shapley, 1997). A sine grating is replaced every few
+frames by another one, drawn at random from a finite set of orientations,
+spatial frequencies and phases. The response is then averaged after each
+grating of the set, for each delay, and the receptive field at a delay is
+the sum of the gratings, each times its average.
+
+To look at it before a fly is there: open the description in the builder
+window (`python run_gui.py --build web_experiments\subspace_gratings.json`)
+and press `try`, or
+
+```
+python run_web.py web_experiments\subspace_gratings.json --try
+```
+
+To run it, start `batch\phone_usb.bat` (or `batch\phone.bat`) and type its
+number.
+
+**The grating is on a sphere.** The stimulus is of the kind `sphere`: a
+sine grating that is painted by the direction from the fly, and not on a
+flat square as a `patch` is. So one cycle is the same number of degrees
+wherever the fly looks, on both halves of the folded phone. Its stripes
+are the circles at the same angle from an axis that lies across them, as
+the parallels of a globe are about its poles: straight and evenly spaced
+where the grating is put (straight ahead, or the `azimuth` and `elevation`
+of its test), and bent far from there, with rings around the two points
+90 degrees to the sides along its orientation.
+
+| of a sphere | what it is |
+|---|---|
+| `wavelength` | degrees of one cycle (20), for a sphere without a subspace |
+| `orientation` | the way across the stripes: 0 for upright stripes, 90 for level ones |
+| `phase` | where the stripes are, in degrees of a cycle |
+| `contrast` | 0 to 1, about a middle gray (1) |
+| `tf` | cycles that pass a second (0: it stands still) |
+| `window` | it fades out from its middle as a gaussian of this many degrees; nothing for the whole field |
+| `dist` | how far it is from the fly (1) |
+
+**The set.** `subspace` in a test gives the sequence. Its gratings are
+those whose stripes fit a whole number of times into a square `window`, up
+to a `highest` frequency: a square grid of frequencies with steps of
+1 / window cycles a degree. Over the window these are at right angles to
+each other, as the terms of a Fourier series are, which is what makes the
+receptive field a plain sum. The orientation and the frequency of each
+grating follow from its place on the grid.
+
+| of a subspace | what it is |
+|---|---|
+| `window` | degrees (30): wider than the largest receptive field with its surround |
+| `highest` | the highest spatial frequency, in cycles a degree (0.2) |
+| `phases` | how many phases of each (4: a sine and a cosine, each with both signs) |
+| `hold` | the frames that each grating lasts (2) |
+| `repeats` | how many times every grating is shown in the test (10) |
+| `seed` | the random order comes from this number (0) |
+| `frequencies`, `orientations` | in place of the grid: these frequencies, each at so many orientations over 180 degrees (8). For tuning and its course in time: this set is not at right angles |
+
+Each round shows every grating once in a new random order, so all are
+shown equally often. A test with the duration `"subspace"` lasts once
+through the sequence, and `"light": "gratings"` makes the patch of the
+photodiode turn with every new grating. The description gives ten tests
+with the seeds 0 to 9, each with every grating 5 times, so 50 times in
+all. How large the set is, and how long 50 showings take:
+
+| window | highest | gratings | 2 frames each at 120 Hz | 12 frames each (10 a second) |
+|---|---|---|---|---|
+| 30 | 0.12 | 72 | 1 min | 6 min |
+| 30 | 0.2 | 224 | 3 min | 19 min |
+| 30 | 0.5 | 1416 | 20 min | 118 min |
+| 20 | 0.5 | 632 | 9 min | 53 min |
+
+`hold` sets the resolution in time. For a signal that is slower than the
+screen, as with calcium imaging, give it as many frames as one sample of
+the recording lasts. Give `--freq` the frame rate of the screen.
+
+The eye of Drosophila samples at about 0.1 cycles a degree (an angle of
+4.6 to 5 degrees between ommatidia), and a grating above that is seen as a
+coarser one (aliasing). So the description stops at 0.2. To look for
+responses above that, a short run with `frequencies` such as
+`[0.03, 0.06, 0.12, 0.25, 0.5]` says more than a grid up to 0.5, which
+spends most of its time there.
+
+**What is stored.** For every frame that the page drew, next to the
+numbers of any stimulus: `gratings_image` (the number of the grating in
+the set, nothing while none is shown), `gratings_sf` (cycles a degree),
+`gratings_orientation` and `gratings_phase` (radians). The tests keep the
+arguments of their subspace, and `build.subspace(**arguments)` gives the
+set (`.images`) and the order (`.order`) again.
+
+**Working it out.** With `response` as one value for each of those frames
+(your recording, brought to the times in `frame_time`):
+
+```python
+import json, h5py, numpy as np
+from holocore import build
+
+with h5py.File(fn, 'r') as file:
+    cols = json.loads(file['pages/1'].attrs['columns'])
+    frames = np.asarray(file['pages/1/frames'])
+image = frames[:, cols.index('gratings_image')]
+images = build.subspace_images(window=30, highest=0.2)   # cycles a degree, orientation, phase
+
+lags = np.arange(12)                                      # frames after a grating
+mean = np.zeros((len(lags), len(images)))
+for k in range(len(images)):
+    at = np.nonzero(image == k)[0]
+    for num, lag in enumerate(lags):
+        ok = at[at + lag < len(response)]
+        mean[num, k] = response[ok + lag].mean()
+mean -= np.nanmean(response)
+
+# the receptive field at each lag, over 30 by 30 degrees about the middle of the sphere
+x = np.linspace(-15, 15, 61)
+azimuth, elevation = np.meshgrid(x, x)
+f, o, p = images.T
+gratings = build.grating_on_sphere(f[:, None, None], o[:, None, None], p[:, None, None], azimuth, elevation)
+field = np.tensordot(mean, gratings, axes=1)              # lags by 61 by 61
+```
+
+`build.grating_on_sphere` is the formula that the page draws by. A test
+with a make believe cell (a Gabor patch off the middle, answering three
+frames late, with noise) finds its field again this way, at its delay.
+The field is found modulo the window: a cell further than half a window
+from the middle of the sphere shows up shifted by a whole window, which
+its place on the retina tells apart.
+
+The window of the rig does not draw a sphere yet: a script with one says
+so when it is loaded. Checked in browsers on this computer (the pictures
+against the same gratings worked out in numpy, the sequence in the data
+file, the playback, and `try` in the builder). Not looked at on the phone.
+
 #### What a description can hold
 
 Supported:
@@ -2500,15 +2634,16 @@ Supported:
   `random_stripes`, `edge`, `mask`, `uniform`, `image`, `window` of
   another cylinder, and pattern kinds of your own), with `dist`, `bottom`,
   `top`, `divisions`, `order`;
-- `points`, `spot` and `patch` stimuli;
+- `points`, `spot`, `patch` and `sphere` stimuli;
 - for each stimulus in a test: `gain`, `velocity`, `start`, `anchor`,
   `delay`, `wave`, `angles`, `hidden`; for a cylinder `blur` and
   `contrast`; for points `thrust`, `slip`, `lift`, `direction`,
-  `relative`, `pitch` and `roll`; for a spot or a patch `azimuth` and
-  `elevation`, and for a spot `jitter` and `path`;
+  `relative`, `pitch` and `roll`; for a spot, a patch or a sphere
+  `azimuth` and `elevation`, for a spot `jitter` and `path`, and for a
+  sphere `subspace`;
 - `vary`, `fixed`, `places`, `choose`, groups of `tests`, `rest`, `far`,
   `background` (a colour or a sequence), and a `duration` in seconds or
-  `"jitter"`, `"path"` or `"light"`;
+  `"jitter"`, `"path"`, `"light"` or `"subspace"`;
 - the devices `camera` (none unless `--camera` names one), `wings`, `light` (the
   patch in the corner of the page is the reference light, and follows the
   `light` of a test frame by frame), `odor` (the computer opens the
@@ -2522,7 +2657,7 @@ Supported:
 Not supported, and refused with a message that says so:
 
 - stimuli of kinds of your own, sprites, movies: anything that is not a
-  cylinder, points, a spot or a patch;
+  cylinder, points, a spot, a patch or a sphere;
 - functions of your own that move a stimulus (a description cannot hold
   them either);
 - the devices `wingbeat` and `keys`, and a `wingbeat` gain: the analyzer
@@ -2564,7 +2699,8 @@ holds:
 - `changes` and `flashes`: what the triggers did and when;
 - `pages/<n>/frames`: one row for every frame that a page drew: its time
   on the clock of the page and on the clock of the computer, which
-  heading it used, the angle of every stimulus, and whether the patch was
+  heading it used, the angle of every stimulus (and for a sphere the
+  grating that it showed), and whether the patch was
   lit. All views of a page are drawn in the same frame, so they share a
   row. Also which screen the page was, with its numbers or its whole
   layout, what the page said about itself (browser, size of the screen,

@@ -67,8 +67,11 @@ What a motion() can say, on top of the gain:
     relative                      False: the travel keeps the direction
                                   it had when the test started
     pitch, roll                   the dots turn about the other axes
-    azimuth, elevation            a spot or a patch only: its place
+    azimuth, elevation            a spot, a patch or a sphere only: its
+                                  place
     jitter, path                  and how it moves about that place
+    subspace                      a sphere only: another grating every
+                                  few frames, at random from a set
     blur, contrast                of a cylinder, for this test
     wingbeat                      the left less right signal of the
                                   analyzer turns it (a rigid tether)
@@ -96,6 +99,16 @@ a receptive field there is a test at every place of a lattice:
     for azimuth, elevation in hex_lattice(spacing=16):
         exp.test(duration='jitter', bg=OPEN,
                  spot=motion(OPEN, azimuth=azimuth, elevation=elevation, jitter=steps))
+
+To map receptive fields in space and time with gratings (the subspace
+reverse correlation of Ringach, Sapiro and Shapley, 1997) a sphere of
+gratings shows another one every few frames, drawn at random from a
+set of orientations, spatial frequencies and phases:
+    exp.sphere('gratings')
+    exp.test(duration='subspace',
+             gratings=motion(OPEN, subspace=subspace(window=30, highest=.2)))
+The page of a phone draws this (run_web.py); the window of the rig
+does not yet.
 
 A test can change while it runs, when something happens (a trigger):
     turn = saccade(by='wings', threshold=12)
@@ -1151,6 +1164,171 @@ def as_jitter(value):
     raise ValueError(f"give a jitter(...), not {value!r}")
 
 
+class Subspace():
+    """A random sequence of gratings from a finite set. See subspace.
+
+    images : array (n, 3)
+        The set: for each grating its spatial frequency in cycles a
+        degree, its orientation in degrees (the way across its
+        stripes: 0 for upright stripes, 90 for level ones) and its
+        phase in degrees.
+    order : array of int
+        The image of each step, in the order that they are shown.
+    hold : int
+        The number of frames that a step lasts.
+    frames : int
+        The frames of the whole sequence.
+    """
+
+    def __init__(self, images, order, params):
+        self.images = np.asarray(images, dtype=float).reshape(-1, 3)
+        self.order = np.asarray(order, dtype=int)
+        self.params = dict(params)
+        self.hold = int(params['hold'])
+        self.frames = len(self.order) * self.hold
+
+    def of_frames(self):
+        """The image of every frame."""
+        return np.repeat(self.order, self.hold)
+
+
+def subspace_images(window=30., highest=.2, phases=4, frequencies=None, orientations=8):
+    """The set of gratings of a subspace (see subspace): an array with
+    a row for each, of its cycles a degree, its orientation and its
+    phase in degrees, sorted by these."""
+    phases = int(phases)
+    if phases < 1:
+        raise ValueError("a subspace has 1 phase or more (4 for the sine and the cosine with both signs)")
+    pairs = []
+    if frequencies is None:
+        window, highest = float(window), float(highest)
+        if not window > 0 or not highest > 0:
+            raise ValueError("the window and the highest frequency of a subspace are above 0")
+        reach = highest * window
+        if reach < 1:
+            raise ValueError(f"no grating fits: the lowest frequency of a window of {window:g} degrees is "
+                             f"{1 / window:g} cycles a degree, above the highest of {highest:g}")
+        if reach > 60:
+            raise ValueError(f"a window of {window:g} degrees up to {highest:g} cycles a degree is more than "
+                             f"{int(np.pi * reach ** 2 / 2)} gratings: take a smaller window or a lower frequency")
+        most = int(np.floor(reach + 1e-9))
+        # one of each pair of opposite points of the grid: the upper half, and the right of the axis
+        for across in range(-most, most + 1):
+            for up in range(0, most + 1):
+                if (up > 0 or across > 0) and across ** 2 + up ** 2 <= reach ** 2 + 1e-9:
+                    pairs.append((np.hypot(across, up) / window, np.degrees(np.arctan2(up, across)) % 180.))
+    else:
+        values = [float(val) for val in np.atleast_1d(frequencies)]
+        orientations = int(orientations)
+        if not values or min(values) <= 0:
+            raise ValueError("the frequencies of a subspace are cycles a degree, each above 0")
+        if orientations < 1:
+            raise ValueError("a subspace has 1 orientation or more")
+        pairs = [(freq, 180. * num / orientations) for freq in values for num in range(orientations)]
+    images = [(round(freq, 9), round(turn, 6), 360. * num / phases) for freq, turn in pairs for num in range(phases)]
+    return np.array(sorted(set(images)), dtype=float)
+
+
+def subspace(window=30., highest=.2, phases=4, hold=2, repeats=10, seed=0, frequencies=None, orientations=8):
+    """A random sequence of gratings for a sphere, to map receptive
+    fields in space and time by reverse correlation (the subspace
+    method of Ringach, Sapiro and Shapley, 1997). Every few frames
+    the sphere shows another grating of a finite set, and a test with
+    duration='subspace' lasts once through the sequence.
+
+    The set is the gratings whose stripes fit a whole number of times
+    into a square window, up to a highest frequency: a square grid of
+    frequencies, with steps of 1 / window cycles a degree. Over the
+    window these are at right angles to each other, as the sines and
+    cosines of a Fourier series are, so the receptive field is the sum
+    of the gratings, each times the mean response that follows it. The
+    orientation and the frequency of each follow from its place on
+    the grid. With `frequencies` the set is those frequencies at
+    evenly spaced orientations instead, for the tuning and its course
+    in time: that set is not at right angles.
+
+    Each round shows every grating once, in a new random order, so all
+    are shown the same number of times.
+
+    Parameters
+    ----------
+    window : float, default=30
+        The width of the window, in degrees: wider than the largest
+        receptive field with its surround. The frequencies are whole
+        multiples of 1 / window.
+    highest : float, default=0.2
+        The highest spatial frequency, in cycles a degree.
+    phases : int, default=4
+        How many phases each grating is shown at, evenly spaced. With
+        4 there is a sine and a cosine, each with both signs.
+    hold : int, default=2
+        The number of frames that each grating lasts.
+    repeats : int, default=10
+        How many times every grating is shown in the sequence.
+    seed : int, default=0
+        The random order comes from this number: the same seed gives
+        the same sequence, and another seed another one.
+    frequencies : list of float, default=None
+        In place of the grid: these spatial frequencies, in cycles a
+        degree, each at `orientations` orientations.
+    orientations : int, default=8
+        With frequencies: how many orientations, evenly spaced over
+        180 degrees.
+    """
+    hold, repeats, seed = int(hold), int(repeats), int(seed)
+    if hold < 1:
+        raise ValueError("a grating of a subspace lasts 1 frame or more")
+    if repeats < 1:
+        raise ValueError("a subspace shows every grating once or more")
+    images = subspace_images(window, highest, phases, frequencies, orientations)
+    if len(images) * repeats > 500000:
+        raise ValueError(f"{len(images)} gratings, each {repeats} times, is more than 500000 in one test: "
+                         f"take fewer repeats, and more tests with other seeds")
+    rng = np.random.default_rng(seed)
+    order = np.concatenate([rng.permutation(len(images)) for _ in range(repeats)])
+    params = {'window': float(window), 'highest': float(highest), 'phases': int(phases), 'hold': hold,
+              'repeats': repeats, 'seed': seed}
+    if frequencies is not None:
+        params.update(frequencies=[float(val) for val in np.atleast_1d(frequencies)], orientations=int(orientations))
+    return Subspace(images, order, params)
+
+
+def grating_on_sphere(frequency, orientation, phase, azimuth, elevation):
+    """What a sphere of gratings shows in a direction, as the page
+    draws it: from -1 (its darkest) to 1 (its lightest). For working
+    out a receptive field from the gratings that were shown.
+
+    Parameters
+    ----------
+    frequency : float or array
+        The spatial frequency, in cycles a degree.
+    orientation, phase : float or array
+        In degrees, as in the set of a subspace.
+    azimuth, elevation : float or array
+        The direction, in degrees to the right and up from the middle
+        of the sphere (where its test puts it).
+
+    Returns
+    -------
+    array
+        With the shape that these make together (numpy broadcasting).
+    """
+    turn, rise, way = np.radians(azimuth), np.radians(elevation), np.radians(orientation)
+    # the direction, to the right and up, and the angle from the circle that lies across the stripes
+    right, up = np.sin(turn) * np.cos(rise), np.sin(rise)
+    across = np.degrees(np.arcsin(np.clip(right * np.cos(way) + up * np.sin(way), -1., 1.)))
+    return np.sin(2 * np.pi * np.asarray(frequency) * across + np.radians(phase))
+
+
+def as_subspace(value):
+    """What a motion says about its subspace, as a Subspace or None."""
+    if value is None or isinstance(value, Subspace):
+        return value
+    if isinstance(value, dict):
+        return subspace(**value)
+    raise ValueError(f"give a subspace(...), not {value!r}")
+
+
 def place_path(azimuth, elevation, steps=None, freq=120.):
     """Where a spot is on each frame of its jitter: its azimuths and
     its elevations in degrees, as two arrays. The steps are taken as
@@ -1183,7 +1361,7 @@ def wrapped_sum(first, second, num_frames):
 # ----------------------------------------------------------------- motions
 def motion(gain=None, velocity=0., start=0., angles=None, thrust=None, relative=True, hidden=False,
            azimuth=0., elevation=0., jitter=None, delay=0., wave=None, slip=None, lift=None, direction=0.,
-           pitch=0., roll=0., blur=0., contrast=1., path=None, wingbeat=0., anchor='test'):
+           pitch=0., roll=0., blur=0., contrast=1., path=None, wingbeat=0., anchor='test', subspace=None):
     """How a stimulus moves in a test.
 
     Parameters
@@ -1259,6 +1437,9 @@ def motion(gain=None, velocity=0., start=0., angles=None, thrust=None, relative=
         For a spot: its place, in degrees up.
     jitter : jitter(...), default=None
         For a spot: random steps about its place.
+    subspace : subspace(...), default=None
+        For a sphere: another grating every few frames, at random
+        from a set, to map receptive fields by reverse correlation.
     """
     if not isinstance(contrast, (Wave, dict)):
         contrast = float(contrast)
@@ -1279,7 +1460,7 @@ def motion(gain=None, velocity=0., start=0., angles=None, thrust=None, relative=
             'delay': float(delay), 'wave': as_wave(wave), 'slip': slip, 'lift': lift,
             'direction': float(direction), 'pitch': float(pitch), 'roll': float(roll),
             'blur': float(blur), 'contrast': as_wave(contrast) if isinstance(contrast, (Wave, dict)) else contrast,
-            'path': as_path(path), 'wingbeat': float(wingbeat)}
+            'path': as_path(path), 'wingbeat': float(wingbeat), 'subspace': as_subspace(subspace)}
 
 
 def travel(mot):
@@ -2146,6 +2327,52 @@ class Experiment():
         return self.stimulus(name, stim, follow='place', gain=gain,
                              kept=np.array([wavelength, tf, contrast, orientation], dtype=float))
 
+    def sphere(self, name, wavelength=20., orientation=0., phase=0., contrast=1., tf=0., window=None,
+               dist=1., gain=OPEN):
+        """A sine grating on a sphere around the fly: its stripes are
+        as wide in degrees wherever the fly looks, which a grating
+        on a flat screen is only at its middle. It is straight ahead
+        unless a test gives it a place: motion(azimuth=-45). A test
+        can show another grating every few frames:
+        motion(subspace=subspace(...)). The page of a phone draws it
+        (run_web.py); the window of the rig does not yet.
+
+        The stripes are the circles at the same angle from an axis
+        that lies across them, as the parallels of a globe are about
+        its poles: they are straight and evenly spaced where the
+        grating is put, and bend far from there.
+
+        Parameters
+        ----------
+        name : str
+        wavelength : float, default=20
+            The width of one dark and one light stripe together, in
+            degrees. A subspace gives its own.
+        orientation : float, default=0
+            The way across the stripes, in degrees: 0 for upright
+            stripes, 90 for level ones. A subspace gives its own.
+        phase : float, default=0
+            Where the stripes are, in degrees of one wavelength. A
+            subspace gives its own.
+        contrast : float, default=1
+            From 0 to 1, about a middle gray.
+        tf : float, default=0
+            How many stripes pass a second. 0 for a grating that
+            stands still.
+        window : float, default=None
+            It fades out from its middle as a gaussian with this
+            standard deviation, in degrees. None for the whole field.
+        dist : float, default=1
+            How far it is from the fly. It is in front of a cylinder
+            that is further away than this.
+        gain : float, default=OPEN
+            The gain in the tests that do not give one. OPEN keeps it
+            at its place on the eye while the fly turns.
+        """
+        raise ValueError(f"{name}: a sphere of gratings is drawn by the page of a phone only, so far "
+                         f"(python run_web.py with its description, or try in the builder with the devices "
+                         f"of the phone). The window of the rig cannot draw it yet")
+
     def record(self, *names):
         """Store these signals for every frame of every test, as
         datasets of their names: exp.record('wing_left', 'wing_right').
@@ -2266,6 +2493,9 @@ class Experiment():
                                  f"only a spot has a place")
             if mot['jitter'] is not None and mot['path'] is not None:
                 raise ValueError(f"{name} has a jitter and a path: take one of them out")
+            if mot['subspace'] is not None:
+                raise ValueError(f"{name} cannot have a subspace: only a sphere of gratings has one, "
+                                 f"on the page of a phone")
             if (mot['blur'] or mot['contrast'] != 1) and not hasattr(item, 'image'):
                 raise ValueError(f"{name} cannot have a blur or a contrast: only a cylinder has a pattern")
             if isinstance(mot['contrast'], Wave) and mot['contrast'].params['kind'] != 'dip':
@@ -3000,15 +3230,19 @@ kinds['stimulus']['cylinder'] = Experiment.cylinder
 kinds['stimulus']['points'] = Experiment.points
 kinds['stimulus']['spot'] = Experiment.spot
 kinds['stimulus']['patch'] = Experiment.patch
+kinds['stimulus']['sphere'] = Experiment.sphere
 # a kind that has a place: its tests can give an azimuth, an elevation and a jitter
 Experiment.spot.placed = True
 Experiment.patch.placed = True
+Experiment.sphere.placed = True
+# and the one whose tests can give a subspace
+Experiment.sphere.gratings = True
 
 
 # ----------------------------------------------- scripts from a description
 MOTION_KEYS = ('gain', 'velocity', 'start', 'anchor', 'delay', 'wave', 'angles', 'thrust', 'slip', 'lift',
                'direction', 'relative', 'pitch', 'roll', 'hidden', 'azimuth', 'elevation', 'jitter', 'path',
-               'blur', 'contrast', 'wingbeat')
+               'blur', 'contrast', 'wingbeat', 'subspace')
 RULE_KEYS = ('duration', 'delay', 'refractory')
 CHANGE_KEYS = ('gain', 'shown')
 # the keys of a motion that are one number, and those of them that can also be left to what they are
@@ -3058,7 +3292,7 @@ def a_number(what, val, words=(), none=False):
                          + f", and not {val!r}")
 # what is given as the arguments of a function: the key, and the function
 MADE_BY = {'jitter': 'jitter', 'wave': 'wave', 'path': 'tracks', 'contrast': 'wave',
-           'light': 'sequence', 'background': 'sequence'}
+           'light': 'sequence', 'background': 'sequence', 'subspace': 'subspace'}
 GROUP_KEYS = ('vary', 'fixed', 'places', 'choose', 'about', 'when')
 
 
@@ -3261,6 +3495,8 @@ def estimate(spec, freq=120., page=None, pause=.1):
         if mark not in rounds:
             if key == 'jitter':
                 rounds[mark] = as_jitter(args).frames
+            elif key == 'subspace':
+                rounds[mark] = as_subspace(args).frames
             else:
                 rounds[mark] = (as_path(args) if key == 'path' else as_sequence(args)).frames(freq)
         return rounds[mark]
@@ -3272,9 +3508,9 @@ def estimate(spec, freq=120., page=None, pause=.1):
         if isinstance(duration, str) and duration == 'endless':
             return np.inf, False
         if isinstance(duration, str):
-            if duration not in ('jitter', 'path', 'light'):
-                raise ValueError(f"a duration is a number of seconds, 'endless', 'jitter', 'path' or 'light', "
-                                 f"and not {duration!r}")
+            if duration not in ('jitter', 'path', 'light', 'subspace'):
+                raise ValueError(f"a duration is a number of seconds, 'endless', 'jitter', 'path', 'light' or "
+                                 f"'subspace', and not {duration!r}")
             if duration == 'light':
                 frames = frames_of('light', what['test'].get('light'))
             else:

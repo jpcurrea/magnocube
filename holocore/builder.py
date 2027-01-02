@@ -352,9 +352,10 @@ KEYS_ALL = ('gain', 'velocity', 'start', 'anchor', 'delay', 'wave', 'angles', 'h
 KEYS_BASIC = ('gain', 'velocity', 'start', 'hidden')
 KEYS_OF = {'travels': ('thrust', 'slip', 'lift', 'direction', 'relative', 'pitch', 'roll'),
            'pattern': ('blur', 'contrast'),
-           'placed': ('azimuth', 'elevation', 'jitter', 'path')}
+           'placed': ('azimuth', 'elevation', 'jitter', 'path'),
+           'gratings': ('subspace',)}
 # those that are the arguments of a function, with boxes for each
-MADE = {'jitter': build.jitter, 'wave': build.wave, 'path': build.tracks}
+MADE = {'jitter': build.jitter, 'wave': build.wave, 'path': build.tracks, 'subspace': build.subspace}
 TEST_TIPS = {
     'duration': "The length of this test, in place of that of the experiment.",
     'background': "The colour behind the stimuli in this test, or a flicker of the whole field.",
@@ -366,8 +367,8 @@ TEST_TIPS = {
 # for each of them: what to type, an example, and what an empty box means
 TEST_TAKES = {
     'duration': ("a number of seconds, or one of the words: endless (until the experiment is stopped by hand), "
-                 "jitter, path, light (once through the jitter or the path of its spot, or the sequence of its "
-                 "light)", '5, 10', 'the duration of the experiment'),
+                 "jitter, path, light, subspace (once through the jitter or the path of its spot, the sequence "
+                 "of its light, or the subspace of its sphere)", '5, 10', 'the duration of the experiment'),
     'background': ("[red, green, blue, 1] in brackets, each from 0 to 1, or a flicker in braces",
                    '[0.5, 0.5, 0.5, 1]   or   {"kind": "square", "frequency": 30}',
                    'the background of the experiment'),
@@ -706,6 +707,7 @@ class Builder(QtWidgets.QMainWindow):
             self.count.setText(f"{tests} test{'s' * (tests != 1)}"
                                + (f" in {groups} groups" if groups > 1 else '')
                                + (", each one round of its jitter" if length == 'jitter'
+                                  else ", each once through its subspace" if length == 'subspace'
                                   else ", without an end" if length == 'endless'
                                   else f", each {length:g} s" if isinstance(length, (int, float))
                                   else f", of {min(lengths):g} to {max(lengths):g} s"
@@ -1132,8 +1134,12 @@ class Builder(QtWidgets.QMainWindow):
             placed = getattr(func, 'placed', False)
             pars = [par['name'] for par in build.parameters(func)] if func else []
             more = list(KEYS_ALL)
-            if kind == 'points' or kind not in ('cylinder', 'spot', 'patch'):
+            if kind == 'points' or kind not in ('cylinder', 'spot', 'patch', 'sphere'):
                 more += KEYS_OF['travels']
+            # a sphere shows gratings: its tests can give a subspace, and a jitter is of no use to it
+            gratings = getattr(func, 'gratings', False)
+            if gratings:
+                more += KEYS_OF['gratings']
             if 'pattern' in pars:
                 more += KEYS_OF['pattern']
             if placed:
@@ -1163,7 +1169,8 @@ class Builder(QtWidgets.QMainWindow):
                     name=f"{name}: {key}"))
             if placed:
                 form.addRow(self.places_box(name))
-                form.addRow(self.jitter_box(name))
+                if not gratings:
+                    form.addRow(self.jitter_box(name))
             rest = [key for key in more if key not in keys and key != 'jitter']
             if rest:
                 pick = QtWidgets.QComboBox()
@@ -1302,7 +1309,9 @@ class Builder(QtWidgets.QMainWindow):
         full = f"{name}.{key}"
         fixed = self.cur()['fixed']
         box = QtWidgets.QGroupBox({'wave': 'wave: a motion that repeats or wanders',
-                                   'path': 'path: across a patch, on tracks'}.get(key, key))
+                                   'path': 'path: across a patch, on tracks',
+                                   'subspace': 'subspace: another grating every few frames, at random from a set'
+                                   }.get(key, key))
         box.setCheckable(True)
         box.setChecked(True)
         inner = QtWidgets.QVBoxLayout(box)

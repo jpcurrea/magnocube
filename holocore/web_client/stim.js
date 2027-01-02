@@ -160,6 +160,24 @@
     '  float a = u_sd > 0.0 ? exp(-dot(p, p) / (2.0 * u_sd * u_sd)) : 1.0;\n' +
     '  if (a < 0.004) discard; gl_FragColor = vec4(vec3(lum), a); }',
     ['a_pos', 'a_uv', 'u_view', 'u_model', 'u_sf', 'u_phase', 'u_c', 'u_o', 'u_sd']);
+  // a grating on a sphere about the fly: painted by the direction from the
+  // fly, so its stripes are as wide in degrees everywhere. They are the
+  // circles at the same angle from the axis that lies across them (u_o, in
+  // the plane that faces the middle of the stimulus). u_sf is in cycles a
+  // radian, u_sd the width of its gaussian window about the middle (radians,
+  // 0 for the whole field)
+  const sphere = program(
+    'attribute vec3 a_pos; uniform mat4 u_view; uniform mat4 u_model; varying vec3 v_dir;\n' +
+    'void main() { gl_Position = u_view * u_model * vec4(a_pos, 1.0); v_dir = a_pos; }',
+    precision + 'varying vec3 v_dir; uniform float u_sf; uniform float u_phase; uniform float u_c; uniform float u_o;\n' +
+    'uniform float u_sd;\n' +
+    'void main() { vec3 d = normalize(v_dir);\n' +
+    '  float across = asin(clamp(d.x * cos(u_o) + d.y * sin(u_o), -1.0, 1.0));\n' +
+    '  float lum = 0.498 * (1.0 + u_c * sin(6.2831853 * u_sf * across + u_phase));\n' +
+    '  float a = 1.0;\n' +
+    '  if (u_sd > 0.0) { float far = acos(clamp(-d.z, -1.0, 1.0)); a = exp(-far * far / (2.0 * u_sd * u_sd)); }\n' +
+    '  if (a < 0.004) discard; gl_FragColor = vec4(vec3(lum), a); }',
+    ['a_pos', 'u_view', 'u_model', 'u_sf', 'u_phase', 'u_c', 'u_o', 'u_sd']);
   const flat = program(
     'attribute vec2 a_pos; void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }',
     precision + 'uniform vec4 u_color; void main() { gl_FragColor = u_color; }',
@@ -769,8 +787,12 @@
       for (const stim of scene.stimuli) {
         const at = play.at[stim.name], angle = shot[at];
         if (!isFinite(angle)) continue;
-        const points = stim.kind === 'points', placed = stim.kind === 'spot' || stim.kind === 'patch';
+        const points = stim.kind === 'points';
+        const placed = stim.kind === 'spot' || stim.kind === 'patch' || stim.kind === 'sphere';
         drawn[stim.name] = {
+          // the grating that a sphere showed (cycles a degree in the file)
+          image: stim.kind === 'sphere' ? {index: shot[at + 3], sf: shot[at + 4] * 180 / Math.PI, o: shot[at + 5],
+                                           phase: shot[at + 6]} : null,
           angle: angle, shown: shot[at + 1] === 1,
           pos: points ? [shot[at + 2], shot[at + 3], shot[at + 4]] : [0, 0, 0],
           rise: placed ? shot[at + 2] : null,
@@ -806,7 +828,22 @@
         }
         const contrast = item.contrasts ? pick(item.contrasts, false, test, time) :
                          (item.contrast === undefined ? 1 : item.contrast);
-        drawn[stim.name] = {angle: angle, shown: item.shown, pos: item.pos, rise: rise, yaw: used,
+        // the grating of a sphere: the one of this step of its subspace, or its own
+        let image = null, over = false;
+        if (stim.kind === 'sphere') {
+          const g = stim.grating;
+          if (item.images) {
+            const set = item.images, steps = set.order.length, k = Math.floor(test.count / set.hold);
+            // a test of one round shows nothing after it: the rest start over
+            over = test.once && k >= steps;
+            const which = set.order[over ? steps - 1 : k % steps];
+            image = {index: which, sf: set.table[3 * which], o: set.table[3 * which + 1], phase: set.table[3 * which + 2]};
+          } else {
+            const turns = g.tf * time;
+            image = {index: -1, sf: g.sf, o: g.orientation, phase: g.phase - 2 * Math.PI * (turns - Math.floor(turns))};
+          }
+        }
+        drawn[stim.name] = {angle: angle, shown: item.shown && !over, pos: item.pos, rise: rise, yaw: used, image: image,
                             tilt: item.tilt ? [item.tilt[0] * time, item.tilt[1] * time] : null,
                             picture: item.picture || 0, contrast: contrast};
       }
@@ -857,6 +894,19 @@
           gl.enableVertexAttribArray(grating.a_uv);
           gl.vertexAttribPointer(grating.a_uv, 2, gl.FLOAT, false, 0, 0);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        } else if (stim.kind === 'sphere') {
+          gl.useProgram(sphere.id);
+          gl.uniformMatrix4fv(sphere.u_view, false, view.matrix);
+          gl.uniformMatrix4fv(sphere.u_model, false, model);
+          gl.uniform1f(sphere.u_sf, what.image.sf);
+          gl.uniform1f(sphere.u_phase, what.image.phase);
+          gl.uniform1f(sphere.u_c, stim.grating.contrast);
+          gl.uniform1f(sphere.u_o, what.image.o);
+          gl.uniform1f(sphere.u_sd, stim.grating.window);
+          gl.bindBuffer(gl.ARRAY_BUFFER, stim.verts);
+          gl.enableVertexAttribArray(sphere.a_pos);
+          gl.vertexAttribPointer(sphere.a_pos, 3, gl.FLOAT, false, 0, 0);
+          gl.drawArrays(gl.TRIANGLES, 0, stim.count);
         } else {
           // dots, or the disk of a spot (a fan about its middle)
           gl.useProgram(dots.id);
@@ -904,6 +954,12 @@
         // how far the world is pitched and rolled about the fly
         const tilt = what && what.tilt ? what.tilt : [0, 0];
         row.push(tilt[0], tilt[1]);
+      } else if (stim.kind === 'sphere') {
+        // its elevation, and the grating of this frame: its number in the set,
+        // its cycles a degree, its orientation and its phase
+        const image = what && what.shown ? what.image : null;
+        row.push(what ? what.rise : NaN, image ? image.index : NaN, image ? image.sf * Math.PI / 180 : NaN,
+                 image ? image.o : NaN, image ? image.phase : NaN);
       } else if (stim.kind === 'spot' || stim.kind === 'patch') {
         row.push(what ? what.rise : NaN);
       } else {
@@ -1161,7 +1217,7 @@
       let place = 8;
       for (const stim of scene.stimuli) {
         at[stim.name] = place;
-        place += 2 + (stim.kind === 'points' ? 5 : 1);
+        place += 2 + (stim.kind === 'points' || stim.kind === 'sphere' ? 5 : 1);
       }
       if (rows.length !== n * cols || place !== cols || !n) {
         problem('the frames of this recording are not as its stimuli say: ' + rows.length + ' numbers for ' +
