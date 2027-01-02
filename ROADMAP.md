@@ -431,6 +431,14 @@ in the README). The builder window has forms for all three.
   the speed and hold of the jitter and the ranges of the lattice are first
   choices. Checked on the page in a browser on this computer and in the
   window; not tried on the phone.
+- [ ] **Bright spots next to the dark ones** (2027-01-01):
+  `web_experiments/spot_lattice_phone_on_off.json`, for cells that answer
+  to both signs of contrast (T3): the five dark spots and five bright ones
+  at +1/2 to +1/32 (values 164, 151, 144, 140, 138 on 136), 700 tests,
+  about 24 minutes. To decide: which contrasts to keep (the two of 1/2
+  alone take about 5 minutes). The same `PLACEHOLDER(user)` for the
+  luminances. Checked in the builder and its `try` in a browser on this
+  computer; not tried on the phone.
 
 ### 11. The past experiments, as descriptions
 

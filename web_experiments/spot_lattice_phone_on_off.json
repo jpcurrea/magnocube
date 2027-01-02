@@ -1,0 +1,23 @@
+{
+  "name": "spot lattice phone on off",
+  "about": "For the folded phone, for cells that answer to both signs of contrast (T3): the spot lattice of spot_lattice_phone.json with a bright spot next to each dark one, so that the fields for darker and for lighter come out apart. A spot of 8 degrees on a mid gray background wanders at random for about a second about each node of a hexagonal lattice, at the Weber contrasts -1/2, -1/4, -1/8, -1/16, -1/32 (dark_c2 to dark_c32, the same values as in spot_lattice_phone.json) and +1/2 to +1/32 (bright_c2 to bright_c32). 70 places times 10 spots is 700 tests, about 24 minutes: take spots out in the builder for a shorter one (dark_c2 and bright_c2 alone take about 5 minutes). PLACEHOLDER(user): the values are worked out for a screen that follows the sRGB curve, which no one has measured on this phone: with a background of 136 the dark spots of 98, 119, 128, 132 and 134 are then 50.4, 25.1, 12.3, 6.3 and 3.2 percent darker in luminance and the bright ones of 164, 151, 144, 140 and 138 are 50.8, 25.7, 13.3, 6.5 and 3.2 percent lighter. Measure the screen and put the values right before trusting the contrasts. The brightness correction of the fold raises the corners of the screen, and the value 164 runs into white where the screen is seen at more than about 68 degrees of slant: the outermost corners, which the lattice only just reaches. The speed and hold of the jitter and the rest of 1 s are first choices.",
+  "devices": {"preset": "phone"},
+  "duration": "jitter",
+  "background": [0.5333333333333333, 0.5333333333333333, 0.5333333333333333, 1.0],
+  "stimuli": [
+    {"name": "dark_c2", "kind": "spot", "size": 8, "value": 98},
+    {"name": "dark_c4", "kind": "spot", "size": 8, "value": 119},
+    {"name": "dark_c8", "kind": "spot", "size": 8, "value": 128},
+    {"name": "dark_c16", "kind": "spot", "size": 8, "value": 132},
+    {"name": "dark_c32", "kind": "spot", "size": 8, "value": 134},
+    {"name": "bright_c2", "kind": "spot", "size": 8, "value": 164},
+    {"name": "bright_c4", "kind": "spot", "size": 8, "value": 151},
+    {"name": "bright_c8", "kind": "spot", "size": 8, "value": 144},
+    {"name": "bright_c16", "kind": "spot", "size": 8, "value": 140},
+    {"name": "bright_c32", "kind": "spot", "size": 8, "value": 138}
+  ],
+  "choose": {"spot": ["dark_c2", "dark_c4", "dark_c8", "dark_c16", "dark_c32", "bright_c2", "bright_c4", "bright_c8", "bright_c16", "bright_c32"]},
+  "fixed": {"spot.gain": 0, "spot.jitter": {"sets": "velocity", "speed": 40, "hold": 2, "power": 6}},
+  "places": {"spot": {"spacing": 16, "azimuth": [-90, 90], "elevation": [-60, 60], "margin": 8}},
+  "rest": {"duration": 1}
+}

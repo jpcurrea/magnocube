@@ -1887,6 +1887,28 @@ run it on the phone over USB:
 batch\phone_usb.bat web_experiments\spot_lattice_phone.json
 ```
 
+`web_experiments/spot_lattice_phone_on_off.json` is the same lattice for
+cells that answer to both signs of contrast (T3, for one): next to the
+five dark spots (`dark_c2` to `dark_c32`, with the values above) it has
+five bright ones, so that the field for lighter and the field for darker
+come out apart.
+
+| spot | value sent to the screen | lighter than the background, in luminance |
+|---|---|---|
+| `bright_c2` | 164 | 50.8 % |
+| `bright_c4` | 151 | 25.7 % |
+| `bright_c8` | 144 | 13.3 % |
+| `bright_c16` | 140 | 6.5 % |
+| `bright_c32` | 138 | 3.2 % |
+
+With 10 spots it is 700 tests, about 24 minutes. For a shorter one take
+spots out in the builder: `dark_c2` and `bright_c2` alone take about 5
+minutes. The same caution holds for the values (an sRGB curve that nobody
+has measured), and one more: the brightness correction of the fold raises
+the corners of the screen, and the value 164 runs into white where the
+screen is seen at more than about 68 degrees of slant, which is only the
+outermost corners.
+
 The command above writes the script, which reads like the one at the top of
 this section and can be changed by hand afterwards. There is one test for every
 combination of the values in `vary`, and what is in `fixed` is the same in
@@ -2102,7 +2124,7 @@ The experiments are descriptions: the json files that `holocore.build`
 reads and that the builder window (`run_gui.py --build`) writes. Those
 in `web_experiments` are for the phone: three examples
 (`revolving_bar.json`, `saccade_gain.json`, `starfield.json`) and
-`spot_lattice_phone.json` and `subspace_gratings.json` (see "Receptive
+`spot_lattice_phone.json`, `spot_lattice_phone_on_off.json` and `subspace_gratings.json` (see "Receptive
 fields with gratings: a subspace" below). A description that you save into that folder
 is in the list the next time a batch file is started.
 
