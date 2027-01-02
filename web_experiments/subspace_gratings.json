@@ -1,13 +1,13 @@
 {
   "name": "subspace gratings",
-  "about": "For the folded phone: receptive fields in space and time by subspace reverse correlation (Ringach, Sapiro and Shapley, 1997). A sine grating on a sphere around the fly, on a mid gray, is replaced every 2 frames by another one of a set of 224: the 56 gratings whose stripes fit a whole number of times into a window of 30 degrees, up to 0.2 cycles a degree, each at 4 phases. Over that window they are at right angles to each other, so a receptive field is the sum of the gratings, each times the mean response that follows it. Each test shows every grating 5 times in a random order of its own (the seed), so the 10 tests show each 50 times. The patch for the photodiode turns with every new grating. The frames that the page reports say which grating each one showed (gratings_image, gratings_sf, gratings_orientation, gratings_phase). To look for responses above 0.2 cycles a degree, give the subspace frequencies in place of the window, as in [0.03, 0.06, 0.12, 0.25, 0.5].",
+  "about": "For the folded phone: receptive fields in space and time by subspace reverse correlation (Ringach, Sapiro and Shapley, 1997). A sine grating on a sphere around the fly, on a mid gray, with its middle 45 degrees to the right of the midline (the middle of the right half of the fold, for cells of the right eye: gratings.azimuth), is replaced every 2 frames by another one of a set of 224: the 56 gratings whose stripes fit a whole number of times into a window of 30 degrees, up to 0.2 cycles a degree, each at 4 phases. Over that window they are at right angles to each other, so a receptive field is the sum of the gratings, each times the mean response that follows it. Each test shows every grating 5 times in a random order of its own (the seed), so the 10 tests show each 50 times. The patch for the photodiode turns with every new grating. The frames that the page reports say which grating each one showed (gratings_image, gratings_sf, gratings_orientation, gratings_phase). To look for responses above 0.2 cycles a degree, give the subspace frequencies in place of the window, as in [0.03, 0.06, 0.12, 0.25, 0.5].",
   "devices": {"preset": "phone"},
   "duration": "subspace",
   "background": [0.5, 0.5, 0.5, 1.0],
   "stimuli": [
     {"name": "gratings", "kind": "sphere"}
   ],
-  "fixed": {"gratings.gain": 0, "light": "gratings",
+  "fixed": {"gratings.gain": 0, "gratings.azimuth": 45, "light": "gratings",
             "gratings.subspace": {"window": 30, "highest": 0.2, "phases": 4, "hold": 2, "repeats": 5}},
   "vary": {"gratings.subspace.seed": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]},
   "rest": {"duration": 1}

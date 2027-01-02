@@ -2503,6 +2503,11 @@ spatial frequencies and phases. The response is then averaged after each
 grating of the set, for each delay, and the receptive field at a delay is
 the sum of the gratings, each times its average.
 
+The description is for cells of the right eye: `"gratings.azimuth": 45`
+puts the middle of the sphere 45 degrees to the right of the midline,
+which is the middle of the right half of the folded phone. For the left
+eye make it -45, and leave the line out for straight ahead.
+
 To look at it before a fly is there: open the description in the builder
 window (`python run_gui.py --build web_experiments\subspace_gratings.json`)
 and press `try`, or
@@ -2619,7 +2624,9 @@ with a make believe cell (a Gabor patch off the middle, answering three
 frames late, with noise) finds its field again this way, at its delay.
 The field is found modulo the window: a cell further than half a window
 from the middle of the sphere shows up shifted by a whole window, which
-its place on the retina tells apart.
+its place on the retina tells apart. The azimuth here is from the middle
+of the sphere: with `"gratings.azimuth": 45`, 0 in the field is 45
+degrees to the right of the midline.
 
 The window of the rig does not draw a sphere yet: a script with one says
 so when it is loaded. Checked in browsers on this computer (the pictures
